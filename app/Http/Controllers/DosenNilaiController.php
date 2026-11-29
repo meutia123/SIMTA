@@ -11,8 +11,18 @@ class DosenNilaiController extends Controller
     public function edit(Jadwal $jadwal)
     {
         $this->ensureCanSubmit($jadwal);
+        $jadwal->load(['mahasiswa', 'tugasAkhir']);
 
-        return view('dosen.nilai', compact('jadwal'));
+        return view('dosen.nilai', ['jadwal' => $jadwal, 'readOnly' => false]);
+    }
+
+    public function show(Jadwal $jadwal)
+    {
+        $this->ensureInvolvement($jadwal);
+        abort_unless($jadwal->nilai !== null && $jadwal->hasil !== null, 404);
+        $jadwal->load(['mahasiswa', 'tugasAkhir']);
+
+        return view('dosen.nilai', ['jadwal' => $jadwal, 'readOnly' => true]);
     }
 
     public function store(Request $request, Jadwal $jadwal)
@@ -46,6 +56,19 @@ class DosenNilaiController extends Controller
 
     private function ensureCanSubmit(Jadwal $jadwal): void
     {
+        $this->ensureInvolvement($jadwal);
+
+        abort_if($jadwal->nilaiTervalidasi(), 403);
+        abort_if($jadwal->status_validasi_nilai === 'menunggu_validasi', 403);
+        abort_if(
+            $jadwal->status_validasi_nilai === 'dikembalikan'
+            && (int) $jadwal->dosen_penilai_id !== (int) Auth::id(),
+            403
+        );
+    }
+
+    private function ensureInvolvement(Jadwal $jadwal): void
+    {
         abort_unless(
             in_array($jadwal->jenis, ['sempro', 'sidang'], true)
             && $jadwal->status === 'selesai',
@@ -63,12 +86,5 @@ class DosenNilaiController extends Controller
             || $jadwal->dosen_penguji === $dosen->name;
 
         abort_unless($isPembimbing || $isPenguji, 403);
-        abort_if($jadwal->nilaiTervalidasi(), 403);
-        abort_if($jadwal->status_validasi_nilai === 'menunggu_validasi', 403);
-        abort_if(
-            $jadwal->status_validasi_nilai === 'dikembalikan'
-            && (int) $jadwal->dosen_penilai_id !== (int) $dosen->id,
-            403
-        );
     }
 }

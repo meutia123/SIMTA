@@ -9,6 +9,18 @@
     <section class="rounded-xl border border-gray-200 bg-white p-5">
         <h1 class="text-lg font-bold">Surat Keputusan Terkait</h1>
         <p class="mt-1 text-sm text-gray-500">Unduh SK yang diterbitkan TU dan berkaitan dengan penugasan Anda.</p>
+        <nav class="mt-5 flex flex-wrap gap-2" aria-label="Filter jenis surat keputusan">
+            @foreach(['semua' => 'Semua', 'pembimbing' => 'SK Pembimbing', 'penguji' => 'SK Tim Penguji'] as $value => $label)
+                <a href="{{ route('dosen.dokumen', ['jenis' => $value]) }}"
+                   @class([
+                       'rounded-full border px-4 py-2 text-sm font-semibold',
+                       'border-[#841719] bg-[#841719] text-white' => $jenis === $value,
+                       'border-gray-300 bg-white text-gray-700 hover:border-[#841719]' => $jenis !== $value,
+                   ])>
+                    {{ $label }}
+                </a>
+            @endforeach
+        </nav>
         <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[600px] text-left text-sm">
                 <thead class="bg-[#f5f3fb] text-xs text-gray-700">
@@ -23,7 +35,7 @@
                             <td class="p-3">{{ $surat['nomor'] ?: '-' }}</td>
                             <td class="p-3">
                                 <a href="{{ route('surat-keputusan.download', ['jenis' => $surat['jenis'], 'id' => $surat['id']]) }}"
-                                   class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50">Unduh SK</a>
+                                   class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50">Unduh</a>
                             </td>
                         </tr>
                     @empty

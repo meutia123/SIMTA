@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Jadwal;
 use App\Models\Document;
+use App\Models\Jadwal;
 use App\Models\TugasAkhir;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,8 +50,9 @@ class DosenWorkflowTest extends TestCase
 
         $this->get(route('dosen.keterlibatan'))
             ->assertOk()
-            ->assertSee('Rekap Keterlibatan Saya')
+            ->assertSee('Rincian Keterlibatan')
             ->assertSee('Sistem Informasi Perpustakaan')
+            ->assertSee('Pembimbing I')
             ->assertSee('Penguji Sempro');
 
         $this->get(route('dosen.profil'))->assertOk()->assertSee($dosen->name);
@@ -132,6 +133,8 @@ class DosenWorkflowTest extends TestCase
             'status' => 'Disetujui',
             'dosen_pembimbing_1' => User::factory()->create(['role' => 'dosen'])->id,
             'dosen_pembimbing_2' => User::factory()->create(['role' => 'dosen'])->id,
+            'sk_pembimbing_nomor' => 'SK/PEMBIMBING/01',
+            'sk_pembimbing_file' => 'surat-keputusan/pembimbing/sk.pdf',
         ]);
         $sempro = Jadwal::create([
             'user_id' => $student->id,
@@ -140,6 +143,8 @@ class DosenWorkflowTest extends TestCase
             'waktu' => now()->subHour(),
             'lokasi' => 'Ruang Seminar',
             'status' => 'selesai',
+            'sk_tim_penguji_nomor' => 'SK/PENGUJI/01',
+            'sk_tim_penguji_file' => 'surat-keputusan/penguji/sk.pdf',
         ]);
         $sempro->penguji()->attach($dosen->id);
         $sidang = Jadwal::create([
@@ -172,12 +177,31 @@ class DosenWorkflowTest extends TestCase
         $this->get(route('dosen.input-nilai'))
             ->assertOk()
             ->assertSee('Mahasiswa Ujian')
-            ->assertSee('Input Nilai');
+            ->assertSee('Input Nilai')
+            ->assertSee('Nilai Akhir')
+            ->assertSee('Peran Saya');
+
+        $this->get(route('dosen.input-nilai', ['jenis' => 'sidang']))
+            ->assertOk()
+            ->assertDontSee('Mahasiswa Ujian');
+
+        $this->get(route('dosen.keterlibatan', ['periode' => now()->format('Y-m')]))
+            ->assertOk()
+            ->assertSee('Wisuda')
+            ->assertSee('Penguji Sempro')
+            ->assertSee('Mahasiswa Ujian');
 
         $this->get(route('dosen.dokumen'))
             ->assertOk()
             ->assertSee('Proposal')
-            ->assertSee('Mahasiswa Ujian');
+            ->assertSee('Mahasiswa Ujian')
+            ->assertSee('SK Pembimbing')
+            ->assertSee('SK Tim Penguji');
+
+        $this->get(route('dosen.dokumen', ['jenis' => 'penguji']))
+            ->assertOk()
+            ->assertSee('SK Tim Penguji')
+            ->assertDontSee('SK/PEMBIMBING/01');
 
         $this->get(route('dosen.dokumen.download', $document))
             ->assertOk();

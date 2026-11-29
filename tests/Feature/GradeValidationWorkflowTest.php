@@ -81,6 +81,11 @@ class GradeValidationWorkflowTest extends TestCase
         $this->actingAs($evaluator)
             ->get(route('dosen.nilai', $jadwal))
             ->assertForbidden();
+
+        $this->get(route('dosen.nilai.show', $jadwal))
+            ->assertOk()
+            ->assertSee('Detail Nilai')
+            ->assertSee('86,67');
     }
 
     public function test_progress_page_filters_by_stage_and_shows_completion_percentages(): void

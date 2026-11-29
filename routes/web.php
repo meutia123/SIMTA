@@ -9,16 +9,16 @@ use App\Http\Controllers\MahasiswaDashboardController;
 use App\Http\Controllers\MahasiswaNotificationController;
 use App\Http\Controllers\MahasiswaPengumumanController;
 use App\Http\Controllers\MahasiswaSearchController;
-use App\Http\Controllers\ProdiJadwalController;
 use App\Http\Controllers\ProdiDashboardController;
+use App\Http\Controllers\ProdiJadwalController;
 use App\Http\Controllers\ProdiMonitoringController;
-use App\Http\Controllers\ProdiProfileController;
 use App\Http\Controllers\ProdiPengumumanController;
+use App\Http\Controllers\ProdiProfileController;
 use App\Http\Controllers\ProdiTugasAkhirController;
 use App\Http\Controllers\ProdiValidasiNilaiController;
+use App\Http\Controllers\TuDocumentController;
 use App\Http\Controllers\TugasAkhirController;
 use App\Http\Controllers\TuProfileController;
-use App\Http\Controllers\TuDocumentController;
 use App\Http\Controllers\TuSuratKeputusanController;
 use Illuminate\Support\Facades\Route;
 
@@ -72,6 +72,7 @@ Route::middleware(['auth', 'role:dosen'])->group(function () {
     Route::get('/dosen/mahasiswa/{tugasAkhir}', [DosenDashboardController::class, 'detailMahasiswa'])->name('dosen.mahasiswa.show');
     Route::get('/dosen/jadwal', [DosenDashboardController::class, 'jadwal'])->name('dosen.jadwal');
     Route::get('/dosen/input-nilai', [DosenDashboardController::class, 'inputNilai'])->name('dosen.input-nilai');
+    Route::get('/dosen/jadwal/{jadwal}/nilai/lihat', [DosenNilaiController::class, 'show'])->name('dosen.nilai.show');
     Route::get('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'edit'])->name('dosen.nilai');
     Route::post('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'store'])->name('dosen.nilai.store');
     Route::get('/dosen/keterlibatan', [DosenDashboardController::class, 'keterlibatan'])->name('dosen.keterlibatan');

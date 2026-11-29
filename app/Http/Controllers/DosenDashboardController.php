@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Jadwal;
 use App\Models\Document;
+use App\Models\Jadwal;
 use App\Models\Pengumuman;
 use App\Models\TugasAkhir;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class DosenDashboardController extends Controller
 {
@@ -78,14 +80,14 @@ class DosenDashboardController extends Controller
             $query->where('jenis', $filters['jenis']);
         }
 
-        if (!empty($filters['q'])) {
+        if (! empty($filters['q'])) {
             $search = trim($filters['q']);
             $query->where(function (Builder $query) use ($search) {
                 $query->whereHas('mahasiswa', function (Builder $query) use ($search) {
-                    $query->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('nim', 'like', '%' . $search . '%');
+                    $query->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('nim', 'like', '%'.$search.'%');
                 })->orWhereHas('tugasAkhir', function (Builder $query) use ($search) {
-                    $query->where('judul', 'like', '%' . $search . '%');
+                    $query->where('judul', 'like', '%'.$search.'%');
                 });
             });
         }
@@ -153,7 +155,7 @@ class DosenDashboardController extends Controller
         foreach ($tugasAkhir->jadwals as $jadwal) {
             if ($jadwal->sk_tim_penguji_file && $jadwal->penguji->contains('id', $dosen->id)) {
                 $suratKeputusan->push([
-                    'label' => 'SK Tim Penguji - ' . ($jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro'),
+                    'label' => 'SK Tim Penguji - '.($jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro'),
                     'jenis' => 'penguji',
                     'id' => $jadwal->id,
                 ]);
@@ -163,22 +165,34 @@ class DosenDashboardController extends Controller
         return view('dosen.detail-mahasiswa', compact('tugasAkhir', 'roles', 'steps', 'suratKeputusan'));
     }
 
-    public function inputNilai()
+    public function inputNilai(Request $request)
     {
+        $filters = $request->validate([
+            'jenis' => 'nullable|in:semua,sempro,sidang',
+        ]);
         $jadwal = $this->schedulesFor(Auth::user())
             ->where('status', 'selesai')
             ->with(['mahasiswa', 'tugasAkhir', 'penguji'])
             ->latest('waktu')
             ->get();
+        $jenis = $filters['jenis'] ?? 'semua';
+
+        if ($jenis !== 'semua') {
+            $jadwal = $jadwal->where('jenis', $jenis)->values();
+        }
+
         $jadwal->each(function (Jadwal $item) {
             $item->peran_dosen = $this->scheduleRole($item, Auth::user());
         });
 
-        return view('dosen.input-nilai', compact('jadwal'));
+        return view('dosen.input-nilai', compact('jadwal', 'jenis'));
     }
 
-    public function dokumen()
+    public function dokumen(Request $request)
     {
+        $filters = $request->validate([
+            'jenis' => 'nullable|in:semua,pembimbing,penguji',
+        ]);
         $dosen = Auth::user();
         $studentIds = $this->studentRows($dosen)->pluck('tugasAkhir.mahasiswa.id')->unique()->values();
         $documents = Document::with(['user', 'tugasAkhir'])
@@ -207,10 +221,17 @@ class DosenDashboardController extends Controller
                 'mahasiswa' => $item->mahasiswa->name,
                 'nomor' => $item->sk_tim_penguji_nomor,
             ]);
+        $jenis = $filters['jenis'] ?? 'semua';
+        $suratKeputusan = $skPembimbing->concat($skPenguji);
+
+        if ($jenis !== 'semua') {
+            $suratKeputusan = $suratKeputusan->where('jenis', $jenis)->values();
+        }
 
         return view('dosen.dokumen', [
             'documents' => $documents,
-            'suratKeputusan' => $skPembimbing->concat($skPenguji),
+            'suratKeputusan' => $suratKeputusan,
+            'jenis' => $jenis,
         ]);
     }
 
@@ -230,25 +251,68 @@ class DosenDashboardController extends Controller
         return view('dosen.profil');
     }
 
-    public function keterlibatan()
+    public function keterlibatan(Request $request)
     {
         $dosen = Auth::user();
-        $mahasiswaBimbingan = $this->adviseesFor($dosen)
-            ->with('mahasiswa')
-            ->latest()
-            ->get();
-        $pengujian = $this->examinerSchedulesFor($dosen)
-            ->with(['mahasiswa', 'tugasAkhir'])
-            ->latest()
-            ->get();
+        $monthNames = [
+            1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ];
+        $periods = $this->schedulesFor($dosen)
+            ->whereNotNull('waktu')
+            ->get(['waktu'])
+            ->mapWithKeys(fn (Jadwal $item) => [
+                $item->waktu->format('Y-m') => 'Wisuda '
+                    .$monthNames[(int) $item->waktu->format('n')]
+                    .' '.$item->waktu->format('Y'),
+            ])
+            ->sortKeysDesc();
+        $filters = $request->validate([
+            'periode' => ['nullable', 'date_format:Y-m', Rule::in($periods->keys()->all())],
+        ]);
+        $periode = $filters['periode'] ?? $periods->keys()->first();
+        $jadwalQuery = $this->schedulesFor($dosen)
+            ->whereNotNull('waktu')
+            ->with(['mahasiswa', 'tugasAkhir', 'penguji']);
+
+        if ($periode) {
+            $periodStart = Carbon::createFromFormat('Y-m', $periode)->startOfMonth();
+            $periodEnd = (clone $periodStart)->endOfMonth();
+            $jadwalQuery->whereBetween('waktu', [$periodStart, $periodEnd]);
+        }
+
+        $rows = $jadwalQuery->orderBy('waktu')->get()->flatMap(function (Jadwal $item) use ($dosen) {
+            $participations = [];
+            $task = $item->tugasAkhir;
+
+            if ((int) $task?->dosen_pembimbing_1 === (int) $dosen->id) {
+                $participations[] = ['jadwal' => $item, 'peran' => 'Pembimbing I'];
+            }
+            if ((int) $task?->dosen_pembimbing_2 === (int) $dosen->id) {
+                $participations[] = ['jadwal' => $item, 'peran' => 'Pembimbing II'];
+            }
+            if (
+                $item->penguji->contains('id', $dosen->id)
+                || trim((string) $item->dosen_penguji) === $dosen->name
+            ) {
+                $participations[] = [
+                    'jadwal' => $item,
+                    'peran' => $item->jenis === 'sidang' ? 'Penguji Sidang' : 'Penguji Sempro',
+                ];
+            }
+
+            return $participations;
+        })->values();
 
         return view('dosen.keterlibatan', [
-            'mahasiswaBimbingan' => $mahasiswaBimbingan,
-            'pengujian' => $pengujian,
+            'rows' => $rows,
+            'periods' => $periods,
+            'periode' => $periode,
             'summary' => [
-                'bimbingan' => $mahasiswaBimbingan->unique('user_id')->count(),
-                'sempro' => $pengujian->where('jenis', 'sempro')->count(),
-                'sidang' => $pengujian->where('jenis', 'sidang')->count(),
+                'pembimbing_1' => $rows->where('peran', 'Pembimbing I')->count(),
+                'pembimbing_2' => $rows->where('peran', 'Pembimbing II')->count(),
+                'penguji_sempro' => $rows->where('peran', 'Penguji Sempro')->count(),
+                'penguji_sidang' => $rows->where('peran', 'Penguji Sidang')->count(),
             ],
         ]);
     }
@@ -315,9 +379,9 @@ class DosenDashboardController extends Controller
         if ($search !== '') {
             $query->where(function (Builder $query) use ($search) {
                 $query->whereHas('mahasiswa', function (Builder $query) use ($search) {
-                    $query->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('nim', 'like', '%' . $search . '%');
-                })->orWhere('judul', 'like', '%' . $search . '%');
+                    $query->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('nim', 'like', '%'.$search.'%');
+                })->orWhere('judul', 'like', '%'.$search.'%');
             });
         }
 
@@ -367,7 +431,7 @@ class DosenDashboardController extends Controller
         if ($task->status !== 'Disetujui') {
             return 'Pengajuan Judul';
         }
-        if (!$task->dosen_pembimbing_1 || !$task->dosen_pembimbing_2) {
+        if (! $task->dosen_pembimbing_1 || ! $task->dosen_pembimbing_2) {
             return 'Pembimbing Ditetapkan';
         }
         if ($sidang) {

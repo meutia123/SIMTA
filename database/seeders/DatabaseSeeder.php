@@ -30,27 +30,24 @@ class DatabaseSeeder extends Seeder
         );
 
         $lecturers = [
-            ['haditya@gmail.com', 'DOSEN001', 'Haditya Prasetyo, S.Kom, M.Kom'],
-            ['domi@gmail.com', 'DOSEN002', 'Domi Sepri, M.Kom'],
-            ['mhd@gmail.com', 'DOSEN003', 'MHD ADHITIYA OKTA RIYANDI'],
-            ['yaslinda@gmail.com', 'DOSEN004', 'Dr. Yaslinda Lizar, S.Si., M.Kom.'],
-            ['syaflan@gmail.com', 'DOSEN005', 'Syaflan Sandi Harta Putra, S.Pd, M.Kom'],
-            ['raju@gmail.com', 'DOSEN006', 'Raju Wandira, M.Kom'],
-            ['novia@gmail.com', 'DOSEN007', 'Novia Lestari, M.Kom'],
-            ['ozzy@gmail.com', 'DOSEN008', 'Ozzy Secio Riza, M.Kom'],
+            ['haditya@gmail.com', 'DOSEN001', 'Haditya Prasetyo, S.Kom, M.Kom', 'haditya123'],
+            ['domi@gmail.com', 'DOSEN002', 'Domi Sepri, M.Kom', 'domi123'],
+            ['mhd@gmail.com', 'DOSEN003', 'MHD ADHITIYA OKTA RIYANDI', 'mhd123'],
+            ['yaslinda@gmail.com', 'DOSEN004', 'Dr. Yaslinda Lizar, S.Si., M.Kom.', 'yaslinda123'],
+            ['syaflan@gmail.com', 'DOSEN005', 'Syaflan Sandi Harta Putra, S.Pd, M.Kom', 'syaflan123'],
+            ['raju@gmail.com', 'DOSEN006', 'Raju Wandira, M.Kom', 'raju123'],
+            ['novia@gmail.com', 'DOSEN007', 'Novia Lestari, M.Kom', 'novia123'],
+            ['ozzy@gmail.com', 'DOSEN008', 'Ozzy Secio Riza, M.Kom', 'ozzy123'],
         ];
 
-        foreach ($lecturers as [$email, $nim, $name]) {
+        foreach ($lecturers as [$email, $nim, $name, $password]) {
             $lecturer = User::firstOrNew(['nim' => $nim]);
             $lecturer->fill([
                 'name' => $name,
                 'email' => $email,
                 'role' => 'dosen',
             ]);
-
-            if (!$lecturer->exists) {
-                $lecturer->password = Hash::make(bin2hex(random_bytes(32)));
-            }
+            $lecturer->password = Hash::make($password);
 
             $lecturer->save();
         }
