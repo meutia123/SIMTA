@@ -20,6 +20,7 @@ use App\Http\Controllers\TuDocumentController;
 use App\Http\Controllers\TugasAkhirController;
 use App\Http\Controllers\TuProfileController;
 use App\Http\Controllers\TuSuratKeputusanController;
+use App\Http\Controllers\TuValidasiBerkasController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -120,6 +121,10 @@ Route::middleware(['auth', 'role:tu'])->group(function () {
     Route::get('/tu/dokumen/{document}/download', [TuDocumentController::class, 'download'])->name('tu.dokumen.download');
     Route::put('/tu/dokumen/{document}', [TuDocumentController::class, 'update'])->name('tu.dokumen.update');
     Route::delete('/tu/dokumen/{document}', [TuDocumentController::class, 'destroy'])->name('tu.dokumen.destroy');
+    Route::get('/tu/validasi-berkas', [TuValidasiBerkasController::class, 'index'])
+    ->name('tu.validasi-berkas');
+    Route::put('/tu/validasi-berkas/{document}', [TuValidasiBerkasController::class, 'update'])
+    ->name('tu.validasi-berkas.update');
     Route::get('/tu/administrasi-sk', [TuSuratKeputusanController::class, 'index'])->name('tu.administrasi-sk');
     Route::get('/tu/proses-sk/{jenis}/{id}', [TuSuratKeputusanController::class, 'process'])
         ->whereNumber('id')
