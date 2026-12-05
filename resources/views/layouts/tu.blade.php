@@ -33,6 +33,9 @@
                    class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tu.dokumen*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
                     ▧ Dokumen Tugas Akhir
                 </a>
+                <a href="{{ route('tu.validasi-berkas') }}"
+                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tu.validasi-berkas*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}"><span>✓</span>Validasi Berkas
+                </a>
                 <a href="{{ route('tu.profil') }}"
                    class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tu.profil*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
                     ♟ Profil
@@ -96,7 +99,7 @@
                     </a>
                 </div>
             </header>
-            <main class="flex-1 min-w-0 p-5">
+                            <main class="flex-1 min-w-0 p-4">
                 @yield('content')
             </main>
         </div>
