@@ -124,29 +124,4 @@
                     </div>
                 </div>
             </div>
-
-            <div class="bg-white border rounded-lg p-5">
-                <h2 class="font-bold mb-4">Pengumuman</h2>
-
-                <div class="space-y-4 text-xs">
-                    <div class="flex gap-3 border-b pb-4">
-                        <span class="text-red-600">◉</span>
-                        <div>
-                            <b>Jadwal Sidang Tugas Akhir Gelombang 2</b>
-                            <p class="text-gray-400 mt-1">15 Mei 2026</p>
-                        </div>
-                    </div>
-
-                    <div class="flex gap-3">
-                        <span class="text-purple-600">◉</span>
-                        <div>
-                            <b>Rekap Keberhasilan Dosen Periode Agustus</b>
-                            <p class="text-gray-400 mt-1">10 Mei 2026</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 @endsection

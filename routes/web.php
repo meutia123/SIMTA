@@ -212,7 +212,7 @@ Route::middleware('auth')->group(function () {
         return view('dosen.jadwal', compact('jadwal'));
     })->name('dosen.jadwal');
 
-    Route::get('/dosen/input-nilai', function () {
+        Route::get('/dosen/input-nilai', function () {
         abort_unless(
             strtolower(trim((string) auth()->user()->role)) === 'dosen',
             403
@@ -261,6 +261,14 @@ Route::middleware('auth')->group(function () {
             'nilaiMahasiswa' => $nilaiMahasiswa,
         ]);
     })->name('dosen.input-nilai');
+
+    Route::get('/dosen/input-nilai/sempro', function () {
+        return redirect()->route('dosen.input-nilai', ['jenis' => 'sempro']);
+    })->name('dosen.input-nilai.sempro');
+
+    Route::get('/dosen/input-nilai/sidang', function () {
+        return redirect()->route('dosen.input-nilai', ['jenis' => 'sidang']);
+    })->name('dosen.input-nilai.sidang');
 
     Route::get('/dosen/rekap-keterlibatan', function () {
     abort_unless(
