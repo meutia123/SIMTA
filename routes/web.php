@@ -1,406 +1,140 @@
+
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\DosenDashboardController;
+use App\Http\Controllers\DosenNilaiController;
+use App\Http\Controllers\DosenProfileController;
+use App\Http\Controllers\MahasiswaDashboardController;
+use App\Http\Controllers\MahasiswaNotificationController;
+use App\Http\Controllers\MahasiswaPengumumanController;
+use App\Http\Controllers\MahasiswaSearchController;
+use App\Http\Controllers\ProdiDashboardController;
+use App\Http\Controllers\ProdiJadwalController;
+use App\Http\Controllers\ProdiMonitoringController;
+use App\Http\Controllers\ProdiPengumumanController;
+use App\Http\Controllers\ProdiProfileController;
+use App\Http\Controllers\ProdiTugasAkhirController;
+use App\Http\Controllers\ProdiValidasiNilaiController;
+use App\Http\Controllers\TuDocumentController;
+use App\Http\Controllers\TugasAkhirController;
+use App\Http\Controllers\TuProfileController;
+use App\Http\Controllers\TuSuratKeputusanController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return redirect()->route('login');
 });
 
-// GUEST
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthController::class, 'showLogin'])
-        ->name('login');
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
 
-    Route::post('/login', [AuthController::class, 'login'])
-        ->name('login.process');
-
-    Route::get('/forgot-password', function () {
-        return view('auth.forgot-password');
-    })->name('forgot-password');
-
-    Route::get('/verify-otp', function () {
-        return view('auth.verify-otp');
-    })->name('verify-otp');
-
-    Route::get('/new-password', function () {
-        return view('auth.new-password');
-    })->name('new-password');
-
-    Route::get('/register', [AuthController::class, 'showRegister'])
-        ->name('register');
-
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
+
+    Route::view('/forgot-password', 'auth.forgot-password')->name('forgot-password');
+    Route::post('/forgot-password', [AuthController::class, 'sendPasswordResetLink'])->name('password.email');
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+    Route::get('/verify-otp', fn () => redirect()->route('forgot-password'))->name('verify-otp');
+    Route::get('/new-password', fn () => redirect()->route('forgot-password'))->name('new-password');
+    Route::view('/logout/success', 'auth.logout-success')->name('logout.success');
 });
 
-// USER LOGIN
+Route::middleware(['auth', 'role:mahasiswa'])->group(function () {
+    Route::get('/dashboard', [MahasiswaDashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/tugas-akhir', [TugasAkhirController::class, 'index'])->name('tugas-akhir');
+    Route::post('/tugas-akhir', [TugasAkhirController::class, 'store'])->name('tugas-akhir.store');
+    Route::get('/tugas-akhir/ajukan-judul', [TugasAkhirController::class, 'ajukanJudul'])->name('tugas-akhir.ajukan-judul');
+    Route::get('/tugas-akhir/daftar-sempro', [TugasAkhirController::class, 'daftarSempro'])->name('tugas-akhir.daftar-sempro');
+    Route::post('/tugas-akhir/daftar-sempro', [TugasAkhirController::class, 'ajukanSempro'])->name('tugas-akhir.daftar-sempro.store');
+    Route::get('/tugas-akhir/daftar-sidang', [TugasAkhirController::class, 'daftarSidang'])->name('tugas-akhir.daftar-sidang');
+    Route::post('/tugas-akhir/daftar-sidang', [TugasAkhirController::class, 'ajukanSidang'])->name('tugas-akhir.daftar-sidang.store');
+    Route::get('/dokumen', [TugasAkhirController::class, 'dokumen'])->name('dokumen');
+    Route::post('/dokumen/upload', [TugasAkhirController::class, 'uploadDokumen'])->name('dokumen.upload');
+    Route::delete('/dokumen/{document}', [TugasAkhirController::class, 'hapusDokumen'])->name('dokumen.hapus');
+    Route::get('/dokumen/{document}/download', [TugasAkhirController::class, 'downloadDokumen'])->name('dokumen.download');
+    Route::get('/jadwal', [TugasAkhirController::class, 'jadwal'])->name('jadwal');
+    Route::get('/profil', fn () => view('mahasiswa.pages.profil'))->name('profil');
+    Route::put('/profil/data-diri', [AuthController::class, 'updateProfileData'])->name('profil.data-diri');
+    Route::post('/profil/password', [AuthController::class, 'updatePassword'])->name('profil.password');
+    Route::post('/profil/foto', [AuthController::class, 'updateProfilePhoto'])->name('profil.foto');
+    Route::get('/cari', [MahasiswaSearchController::class, 'index'])->name('cari');
+    Route::get('/pengumuman', [MahasiswaPengumumanController::class, 'index'])->name('pengumuman');
+    Route::get('/notifikasi', [MahasiswaNotificationController::class, 'index'])->name('notifikasi');
+});
+
+Route::middleware(['auth', 'role:dosen'])->group(function () {
+    Route::get('/dosen/dashboard', [DosenDashboardController::class, 'index'])->name('dosen.dashboard');
+    Route::get('/dosen/mahasiswa', [DosenDashboardController::class, 'mahasiswa'])->name('dosen.mahasiswa');
+    Route::get('/dosen/mahasiswa/{tugasAkhir}', [DosenDashboardController::class, 'detailMahasiswa'])->name('dosen.mahasiswa.show');
+    Route::get('/dosen/jadwal', [DosenDashboardController::class, 'jadwal'])->name('dosen.jadwal');
+    Route::get('/dosen/input-nilai', [DosenDashboardController::class, 'inputNilai'])->name('dosen.input-nilai');
+    Route::get('/dosen/jadwal/{jadwal}/nilai/lihat', [DosenNilaiController::class, 'show'])->name('dosen.nilai.show');
+    Route::get('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'edit'])->name('dosen.nilai');
+    Route::post('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'store'])->name('dosen.nilai.store');
+    Route::get('/dosen/keterlibatan', [DosenDashboardController::class, 'keterlibatan'])->name('dosen.keterlibatan');
+    Route::get('/dosen/dokumen', [DosenDashboardController::class, 'dokumen'])->name('dosen.dokumen');
+    Route::get('/dosen/dokumen/{document}/download', [DosenDashboardController::class, 'downloadDocument'])->name('dosen.dokumen.download');
+    Route::get('/dosen/profil', [DosenProfileController::class, 'index'])->name('dosen.profil');
+    Route::post('/dosen/profil/foto', [DosenProfileController::class, 'updatePhoto'])->name('dosen.profil.foto');
+    Route::post('/dosen/profil/password', [DosenProfileController::class, 'updatePassword'])->name('dosen.profil.password');
+});
+
+Route::middleware(['auth', 'role:prodi'])->group(function () {
+    Route::get('/prodi/dashboard', [ProdiDashboardController::class, 'index'])->name('prodi.dashboard');
+    Route::get('/prodi/profil', [ProdiProfileController::class, 'index'])->name('prodi.profil');
+    Route::post('/prodi/profil/foto', [ProdiProfileController::class, 'updatePhoto'])->name('prodi.profil.foto');
+    Route::post('/prodi/profil/password', [ProdiProfileController::class, 'updatePassword'])->name('prodi.profil.password');
+    Route::get('/prodi/progres-mahasiswa', [ProdiMonitoringController::class, 'progress'])->name('prodi.progres-mahasiswa');
+    Route::get('/prodi/laporan', [ProdiMonitoringController::class, 'report'])->name('prodi.laporan');
+    Route::get('/prodi/laporan/export', [ProdiMonitoringController::class, 'exportReport'])->name('prodi.laporan.export');
+    Route::get('/prodi/rekap-dosen', [ProdiMonitoringController::class, 'lecturerInvolvement'])->name('prodi.rekap-dosen');
+    Route::get('/prodi/validasi-nilai', [ProdiValidasiNilaiController::class, 'index'])->name('prodi.validasi-nilai');
+    Route::get('/prodi/validasi-nilai/{jadwal}', [ProdiValidasiNilaiController::class, 'show'])->name('prodi.validasi-nilai.show');
+    Route::patch('/prodi/validasi-nilai/{jadwal}/validate', [ProdiValidasiNilaiController::class, 'validateGrade'])->name('prodi.validasi-nilai.validate');
+    Route::patch('/prodi/validasi-nilai/{jadwal}/return', [ProdiValidasiNilaiController::class, 'returnToLecturer'])->name('prodi.validasi-nilai.return');
+    Route::get('/prodi/pengajuan-tugas-akhir', [ProdiTugasAkhirController::class, 'index'])->name('prodi.pengajuan-tugas-akhir');
+    Route::get('/prodi/pengajuan-tugas-akhir/{tugasAkhir}/periksa', [ProdiTugasAkhirController::class, 'review'])->name('prodi.pengajuan-tugas-akhir.review');
+    Route::get('/prodi/pengajuan-tugas-akhir/{tugasAkhir}/pembimbing', [ProdiTugasAkhirController::class, 'editPembimbing'])->name('prodi.pengajuan-tugas-akhir.pembimbing');
+    Route::put('/prodi/pengajuan-tugas-akhir/{tugasAkhir}/pembimbing', [ProdiTugasAkhirController::class, 'assignPembimbing'])->name('prodi.pengajuan-tugas-akhir.pembimbing.update');
+    Route::put('/prodi/pengajuan-tugas-akhir/{tugasAkhir}', [ProdiTugasAkhirController::class, 'update'])->name('prodi.pengajuan-tugas-akhir.update');
+    Route::get('/prodi/sempro', [ProdiJadwalController::class, 'sempro'])->name('prodi.sempro');
+    Route::get('/prodi/sidang', [ProdiJadwalController::class, 'sidang'])->name('prodi.sidang');
+    Route::get('/prodi/jadwal', [ProdiJadwalController::class, 'index'])->name('prodi.jadwal');
+    Route::post('/prodi/jadwal', [ProdiJadwalController::class, 'store'])->name('prodi.jadwal.store');
+    Route::put('/prodi/jadwal/{jadwal}', [ProdiJadwalController::class, 'tetapkan'])->name('prodi.jadwal.tetapkan');
+    Route::patch('/prodi/jadwal/{jadwal}/tolak', [ProdiJadwalController::class, 'tolak'])->name('prodi.jadwal.tolak');
+    Route::patch('/prodi/jadwal/{jadwal}/selesai', [ProdiJadwalController::class, 'selesai'])->name('prodi.jadwal.selesai');
+    Route::get('/prodi/pengumuman', [ProdiPengumumanController::class, 'index'])->name('prodi.pengumuman');
+    Route::post('/prodi/pengumuman', [ProdiPengumumanController::class, 'store'])->name('prodi.pengumuman.store');
+    Route::delete('/prodi/pengumuman/{pengumuman}', [ProdiPengumumanController::class, 'destroy'])->name('prodi.pengumuman.destroy');
+});
+
+Route::middleware(['auth', 'role:tu'])->group(function () {
+    Route::get('/tu/dashboard', [TuSuratKeputusanController::class, 'dashboard'])->name('tu.dashboard');
+    Route::get('/tu/dokumen', [TuDocumentController::class, 'index'])->name('tu.dokumen');
+    Route::post('/tu/dokumen', [TuDocumentController::class, 'store'])->name('tu.dokumen.store');
+    Route::get('/tu/dokumen/{document}/download', [TuDocumentController::class, 'download'])->name('tu.dokumen.download');
+    Route::put('/tu/dokumen/{document}', [TuDocumentController::class, 'update'])->name('tu.dokumen.update');
+    Route::delete('/tu/dokumen/{document}', [TuDocumentController::class, 'destroy'])->name('tu.dokumen.destroy');
+    Route::get('/tu/administrasi-sk', [TuSuratKeputusanController::class, 'index'])->name('tu.administrasi-sk');
+    Route::get('/tu/proses-sk/{jenis}/{id}', [TuSuratKeputusanController::class, 'process'])
+        ->whereNumber('id')
+        ->name('tu.proses-sk');
+    Route::post('/tu/proses-sk/{jenis}/{id}', [TuSuratKeputusanController::class, 'issue'])
+        ->whereNumber('id')
+        ->name('tu.proses-sk.store');
+    Route::get('/tu/profil', [TuProfileController::class, 'index'])->name('tu.profil');
+    Route::post('/tu/profil/foto', [TuProfileController::class, 'updatePhoto'])->name('tu.profil.foto');
+    Route::post('/tu/profil/password', [TuProfileController::class, 'updatePassword'])->name('tu.profil.password');
+});
+
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', function () {
-        $role = strtolower(trim((string) auth()->user()->role));
-
-        return match ($role) {
-            'mahasiswa' => view('mahasiswa.dashboard'),
-            'dosen' => redirect()->route('dosen.dashboard'),
-            'prodi' => redirect()->route('prodi.dashboard'),
-            'tu' => redirect()->route('tu.dashboard'),
-            default => abort(403, 'Role akun tidak dikenali.'),
-        };
-    })->name('dashboard');
-
-  Route::get('/dosen/dashboard', function () {
-    abort_unless(
-        strtolower(trim((string) auth()->user()->role)) === 'dosen',
-        403,
-        'Halaman ini hanya untuk dosen.'
-    );
-
-    $mahasiswaTerbaru = collect([
-        [
-            'nama' => 'Dia Febi Ayu',
-            'nim' => '2417020076',
-            'judul' => 'Rancang Bangun Sistem Informasi Tugas Akhir',
-            'status' => 'Sempro',
-        ],
-        [
-            'nama' => 'Elva Fitri',
-            'nim' => '2417020058',
-            'judul' => 'Analisis Kepuasan Pengguna Aplikasi Akademik',
-            'status' => 'Pembimbing Ditentukan',
-        ],
-        [
-            'nama' => 'Meutia Sandrina',
-            'nim' => '2417020096',
-            'judul' => 'Sistem Pendukung Keputusan Pemilihan Dosen',
-            'status' => 'Sidang',
-        ],
-        [
-            'nama' => 'Zoria Fitrioca',
-            'nim' => '2417020095',
-            'judul' => 'Implementasi E-Learning Berbasis Web',
-            'status' => 'Pengajuan Judul',
-        ],
-    ]);
-
-    return view('dosen.dashboard', [
-        'mahasiswaSaya' => $mahasiswaTerbaru->count(),
-        'pengujiSempro' => 0,
-        'pengujiSidang' => 0,
-        'jadwalHariIni' => 0,
-        'mahasiswaTerbaru' => $mahasiswaTerbaru,
-    ]);
-})->name('dosen.dashboard');
-
-    Route::get('/dosen/mahasiswa-saya', function () {
-        abort_unless(
-            strtolower(trim((string) auth()->user()->role)) === 'dosen',
-            403
-        );
-
-        return view('dosen.mahasiswa-saya');
-    })->name('dosen.mahasiswa-saya');
-
-    Route::get('/dosen/mahasiswa-saya/{nim}', function ($nim) {
-        abort_unless(
-            strtolower(trim((string) auth()->user()->role)) === 'dosen',
-            403
-        );
-
-        $dataMahasiswa = [
-            '2417020076' => [
-                'nama' => 'Dia Febi Ayu',
-                'nim' => '2417020076',
-                'program_studi' => 'Sistem Informasi',
-                'judul' => 'Rancang Bangun Sistem Informasi Tugas Akhir',
-                'peran' => 'Pembimbing I',
-                'status' => 'Sempro',
-                'tahap' => 3,
-                'pembimbing_1' => 'Dr. Yaslinda Lizar, S.Si., M.Kom.',
-                'pembimbing_2' => 'Haditya Prasetyo, S.Kom, M.Kom',
-            ],
-            '2417020058' => [
-                'nama' => 'Elva Fitri',
-                'nim' => '2417020058',
-                'program_studi' => 'Sistem Informasi',
-                'judul' => 'Analisis Kepuasan Pengguna Aplikasi Akademik',
-                'peran' => 'Pembimbing II',
-                'status' => 'Pembimbing Ditentukan',
-                'tahap' => 2,
-                'pembimbing_1' => 'MHD ADHITIYA OKTA RIYANDI',
-                'pembimbing_2' => 'Domi Sepri, M.Kom',
-            ],
-            '2417020096' => [
-                'nama' => 'Meutia Sandrina',
-                'nim' => '2417020096',
-                'program_studi' => 'Sistem Informasi',
-                'judul' => 'Sistem Pendukung Keputusan Pemilihan Dosen',
-                'peran' => 'Pembimbing I',
-                'status' => 'Sidang',
-                'tahap' => 4,
-                'pembimbing_1' => 'MHD ADHITIYA OKTA RIYANDI',
-                'pembimbing_2' => 'Haditya Prasetyo, S.Kom, M.Kom',
-            ],
-            '2417020095' => [
-                'nama' => 'Zoria Fitrioca',
-                'nim' => '2417020095',
-                'program_studi' => 'Sistem Informasi',
-                'judul' => 'Implementasi E-Learning Berbasis Web',
-                'peran' => 'Pembimbing II',
-                'status' => 'Pengajuan Judul',
-                'tahap' => 1,
-                'pembimbing_1' => '',
-                'pembimbing_2' => '',
-            ],
-        ];
-
-        abort_unless(
-            isset($dataMahasiswa[$nim]),
-            404,
-            'Mahasiswa tidak ditemukan.'
-        );
-
-        return view('dosen.detail-mahasiswa', [
-            'mahasiswa' => $dataMahasiswa[$nim],
-        ]);
-    })->name('dosen.mahasiswa-saya.detail');
-
-    Route::get('/dosen/jadwal', function () {
-        abort_unless(
-            strtolower(trim((string) auth()->user()->role)) === 'dosen',
-            403
-        );
-
-        $jadwal = [
-            [
-                'kegiatan' => 'Seminar Proposal',
-                'mahasiswa' => 'Dia Febi Ayu',
-                'tanggal' => '2 Desember 2026, 09.00',
-                'lokasi' => 'Ruang Seminar 1',
-                'peran' => 'Pembimbing 1',
-                'status' => 'Terjadwal',
-                'jenis' => 'Seminar Proposal',
-            ],
-            [
-                'kegiatan' => 'Seminar Proposal',
-                'mahasiswa' => 'Nadia Putri',
-                'tanggal' => '4 Juni 2026, 10.30',
-                'lokasi' => 'Ruang Seminar 2',
-                'peran' => 'Penguji',
-                'status' => 'Terjadwal',
-                'jenis' => 'Seminar Proposal',
-            ],
-            [
-                'kegiatan' => 'Sidang/Komprehensif',
-                'mahasiswa' => 'Meutia Sandrina',
-                'tanggal' => '20 Juli 2026, 09.00',
-                'lokasi' => 'Ruang Sidang',
-                'peran' => 'Pembimbing 2',
-                'status' => 'Terjadwal',
-                'jenis' => 'sidang',
-            ],
-            [
-                'kegiatan' => 'Sidang/Komprehensif',
-                'mahasiswa' => 'Fajar Ramadhan',
-                'tanggal' => '22 Juli 2026, 13.00',
-                'lokasi' => 'Ruang Sidang',
-                'peran' => 'Penguji',
-                'status' => 'Terjadwal',
-                'jenis' => 'sidang',
-            ],
-        ];
-
-        return view('dosen.jadwal', compact('jadwal'));
-    })->name('dosen.jadwal');
-
-        Route::get('/dosen/input-nilai', function () {
-        abort_unless(
-            strtolower(trim((string) auth()->user()->role)) === 'dosen',
-            403
-        );
-
-        $nilaiMahasiswa = [
-            [
-                'kegiatan' => 'Seminar Proposal',
-                'mahasiswa' => 'Dia Febi Ayu',
-                'tanggal' => '2 Desember 2026',
-                'peran' => 'Pembimbing 1',
-                'nilai' => null,
-                'status' => 'Belum dinilai',
-                'jenis' => 'Seminar Proposal',
-            ],
-            [
-                'kegiatan' => 'Seminar Proposal',
-                'mahasiswa' => 'Nadia Putri',
-                'tanggal' => '4 Juni 2026',
-                'peran' => 'Penguji',
-                'nilai' => '84,93',
-                'status' => 'Menunggu validasi',
-                'jenis' => 'Seminar Proposal',
-            ],
-            [
-                'kegiatan' => 'Sidang/Komprehensif',
-                'mahasiswa' => 'Meutia Sandrina',
-                'tanggal' => '20 Juli 2026',
-                'peran' => 'Pembimbing 2',
-                'nilai' => '87,67',
-                'status' => 'Tervalidasi',
-                'jenis' => 'sidang',
-            ],
-            [
-                'kegiatan' => 'Sidang/Komprehensif',
-                'mahasiswa' => 'Fajar Ramadhan',
-                'tanggal' => '22 Juli 2026',
-                'peran' => 'Penguji',
-                'nilai' => '69,00',
-                'status' => 'Dikembalikan',
-                'jenis' => 'sidang',
-            ],
-        ];
-
-        return view('dosen.input-nilai', [
-            'nilaiMahasiswa' => $nilaiMahasiswa,
-        ]);
-    })->name('dosen.input-nilai');
-
-    Route::get('/dosen/input-nilai/sempro', function () {
-        return redirect()->route('dosen.input-nilai', ['jenis' => 'sempro']);
-    })->name('dosen.input-nilai.sempro');
-
-    Route::get('/dosen/input-nilai/sidang', function () {
-        return redirect()->route('dosen.input-nilai', ['jenis' => 'sidang']);
-    })->name('dosen.input-nilai.sidang');
-
-    Route::get('/dosen/rekap-keterlibatan', function () {
-    abort_unless(
-        strtolower(trim((string) auth()->user()->role)) === 'dosen',
-        403
-    );
-
-    $rekap = [
-        ['peran' => 'Pembimbing I', 'mahasiswa' => 'Dia Febi Ayu', 'tanggal' => '12 Jan 2026'],
-        ['peran' => 'Pembimbing I', 'mahasiswa' => 'Nadia Putri', 'tanggal' => '12 Jan 2026'],
-        ['peran' => 'Pembimbing II', 'mahasiswa' => 'Meutia Sandrina', 'tanggal' => '12 Jan 2026'],
-        ['peran' => 'Penguji Sempro', 'mahasiswa' => 'Fajar Ramadhan', 'tanggal' => '5 Feb 2026'],
-        ['peran' => 'Penguji Sempro', 'mahasiswa' => 'Safira Amalia', 'tanggal' => '6 Feb 2026'],
-        ['peran' => 'Penguji Sidang', 'mahasiswa' => 'Meutia Sandrina', 'tanggal' => '10 Mar 2026'],
-    ];
-
-    return view('dosen.rekap-keterlibatan', compact('rekap'));
-    })->name('dosen.rekap-keterlibatan');
-    
-    Route::get('/dosen/sk-dokumen', function () {
-    abort_unless(
-        strtolower(trim((string) auth()->user()->role)) === 'dosen',
-        403
-    );
-
-    $skDokumen = [
-        [
-            'jenis' => 'SK Pembimbing',
-            'mahasiswa' => 'Meutia Sandrina',
-            'nomor' => '123/Un.13/2026',
-            'tanggal' => '12 Jan 2026',
-            'status' => 'Tersedia',
-        ],
-        [
-            'jenis' => 'SK Pembimbing',
-            'mahasiswa' => 'Zoria Fitrioca',
-            'nomor' => '124/Un.13/2026',
-            'tanggal' => '12 Jan 2026',
-            'status' => 'Tersedia',
-        ],
-        [
-            'jenis' => 'SK Tim Penguji',
-            'mahasiswa' => 'Dia Febi Ayu',
-            'nomor' => '201/Un.13/2026',
-            'tanggal' => '20 Mei 2026',
-            'status' => 'Tersedia',
-        ],
-        [
-            'jenis' => 'SK Tim Penguji',
-            'mahasiswa' => 'Nadia Putri',
-            'nomor' => '202/Un.13/2026',
-            'tanggal' => '20 Mei 2026',
-            'status' => 'Tersedia',
-        ],
-    ];
-
-    return view('dosen.sk-dokumen', compact('skDokumen'));
-    })->name('dosen.sk-dokumen');
-
-    Route::get('/dosen/profil', function () {
-    abort_unless(
-        strtolower(trim((string) auth()->user()->role)) === 'dosen',
-        403
-    );
-
-    $profil = [
-        'nidn' => '0800000000',
-        'nama' => auth()->user()->name ?? 'Nama Dosen',
-        'program_studi' => 'Sistem Informasi',
-        'email' => auth()->user()->email ?? 'dosen@gmail.com',
-        'no_hp' => '0813345267801',
-    ];
-
-    return view('dosen.profil', compact('profil'));
-    })->name('dosen.profil');
-Route::post('/dosen/profil/foto', function (Request $request) {
-        abort_unless(
-            strtolower(trim((string) auth()->user()->role)) === 'dosen',
-            403
-        );
-
-        $request->validate([
-            'foto' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
-
-        $foto = $request->file('foto')->store('profil-dosen', 'public');
-
-        auth()->user()->update([
-            'foto' => $foto,
-        ]);
-
-        return back()->with('success', 'Foto profil berhasil diperbarui.');
-    })->name('dosen.profil.foto');
+    Route::get('/surat-keputusan/{jenis}/{id}/unduh', [TuSuratKeputusanController::class, 'download'])
+        ->whereNumber('id')
+        ->name('surat-keputusan.download');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });
-
-    Route::get('/prodi/dashboard', function () {
-        abort_unless(
-            strtolower(trim((string) auth()->user()->role)) === 'prodi',
-            403
-        );
-
-        return view('prodi.dashboard');
-    })->name('prodi.dashboard');
-
-    Route::get('/tu/dashboard', function () {
-        abort_unless(
-            strtolower(trim((string) auth()->user()->role)) === 'tu',
-            403
-        );
-
-        return view('tu.dashboard');
-    })->name('tu.dashboard');
-
-    Route::view('/tugas-akhir', 'pages.placeholder', [
-        'title' => 'Tugas Akhir',
-        'description' => 'Halaman pengelolaan dan pemantauan tugas akhir mahasiswa.',
-    ])->name('tugas-akhir');
-
-    Route::view('/dokumen', 'pages.placeholder', [
-        'title' => 'Dokumen',
-        'description' => 'Halaman pengelolaan dokumen tugas akhir mahasiswa.',
-    ])->name('dokumen');
-
-    Route::view('/jadwal', 'pages.placeholder', [
-        'title' => 'Jadwal',
-        'description' => 'Halaman informasi jadwal bimbingan dan sidang.',
-    ])->name('jadwal');
-
-    Route::view('/profil', 'pages.placeholder', [
-        'title' => 'Profil',
-        'description' => 'Halaman informasi profil mahasiswa.',
-    ])->name('profil');
-
-    Route::post('/logout', [AuthController::class, 'logout'])
-        ->name('logout');

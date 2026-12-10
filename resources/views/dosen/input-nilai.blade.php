@@ -2,272 +2,90 @@
 
 @section('title', 'Input Nilai - SIMTA')
 @section('page-label', 'Input Nilai')
-@section('header-title', 'Input Nilai')
-@section('header-subtitle', 'Input nilai sempro dan sidang mahasiswa')
+@section('page-description', 'Input nilai Sempro dan Sidang mahasiswa')
 
 @section('content')
-@php
-    $statusClass = [
-        'Belum dinilai' => 'border-gray-300 bg-white text-gray-700',
-        'Menunggu validasi' => 'border-yellow-400 bg-yellow-50 text-orange-600',
-        'Tervalidasi' => 'border-green-300 bg-green-50 text-green-700',
-        'Dikembalikan' => 'border-red-300 bg-red-50 text-red-700',
-    ];
-@endphp
+<section class="rounded-xl border border-gray-200 bg-white p-5">
+    <h1 class="text-lg font-bold">Input Nilai</h1>
+    <p class="mt-1 text-sm text-gray-500">Nilai ujian dapat dikirim setelah ujian ditandai selesai oleh Prodi.</p>
 
-<div class="space-y-5">
-    {{-- Filter --}}
-    <div class="flex flex-wrap gap-3">
-        <button type="button"
-                class="nilai-filter rounded-full border border-[#a51d22] bg-[#a51d22] px-9 py-2 text-sm font-semibold text-white"
-                data-filter="semua">
-            Semua
-        </button>
+    <nav class="mt-5 flex flex-wrap gap-2" aria-label="Filter jenis ujian">
+        @foreach(['semua' => 'Semua', 'sempro' => 'Sempro', 'sidang' => 'Sidang / Komprehensif'] as $value => $label)
+            <a href="{{ route('dosen.input-nilai', ['jenis' => $value]) }}"
+               @class([
+                   'rounded-full border px-4 py-2 text-sm font-semibold',
+                   'border-[#841719] bg-[#841719] text-white' => $jenis === $value,
+                   'border-gray-300 bg-white text-gray-700 hover:border-[#841719]' => $jenis !== $value,
+               ])>
+                {{ $label }}
+            </a>
+        @endforeach
+    </nav>
 
-        <button type="button"
-                class="nilai-filter rounded-full border border-gray-300 bg-white px-9 py-2 text-sm font-semibold text-gray-700"
-                data-filter="sempro">
-            Sempro
-        </button>
-
-        <button type="button"
-                class="nilai-filter rounded-full border border-gray-300 bg-white px-9 py-2 text-sm font-semibold text-gray-700"
-                data-filter="sidang">
-            Sidang / Komprehensif
-        </button>
-    </div>
-
-    {{-- Tabel --}}
-    <div class="overflow-x-auto rounded-lg bg-white p-4 shadow-sm">
-        <table class="w-full min-w-[950px] text-sm">
-            <thead>
-                <tr class="bg-[#efeff9] text-left text-xs">
-                    <th class="px-4 py-3">No</th>
-                    <th class="px-4 py-3">Kegiatan</th>
-                    <th class="px-4 py-3">Mahasiswa</th>
-                    <th class="px-4 py-3">Tanggal</th>
-                    <th class="px-4 py-3">Peran Saya</th>
-                    <th class="px-4 py-3">Nilai Akhir</th>
-                    <th class="px-4 py-3">Status</th>
-                    <th class="px-4 py-3 text-center">Aksi</th>
+    <div class="mt-5 overflow-x-auto">
+        <table class="w-full min-w-[900px] text-left text-sm">
+            <thead class="bg-[#f5f3fb] text-xs text-gray-700">
+                <tr>
+                    <th class="p-3">No</th>
+                    <th class="p-3">Kegiatan</th>
+                    <th class="p-3">Mahasiswa</th>
+                    <th class="p-3">Tanggal</th>
+                    <th class="p-3">Peran Saya</th>
+                    <th class="p-3">Nilai Akhir</th>
+                    <th class="p-3">Status</th>
+                    <th class="p-3">Aksi</th>
                 </tr>
             </thead>
-
-            <tbody>
-                @forelse ($nilaiMahasiswa as $index => $item)
-                    <tr class="nilai-row border-b border-gray-200"
-                        data-jenis="{{ $item['jenis'] }}">
-                        <td class="px-4 py-3">{{ $index + 1 }}</td>
-                        <td class="px-4 py-3">{{ $item['kegiatan'] }}</td>
-                        <td class="px-4 py-3">{{ $item['mahasiswa'] }}</td>
-                        <td class="px-4 py-3">{{ $item['tanggal'] }}</td>
-                        <td class="px-4 py-3">{{ $item['peran'] }}</td>
-
-                        <td class="px-4 py-3 font-medium">
-                            {{ $item['nilai'] ?? '-' }}
+            <tbody class="divide-y divide-gray-200">
+                @forelse($jadwal as $item)
+                    @php
+                        $status = $item->status_validasi_nilai;
+                        $isAssignedEvaluator = !$status || (int) $item->dosen_penilai_id === (int) Auth::id();
+                    @endphp
+                    <tr>
+                        <td class="p-3">{{ $loop->iteration }}</td>
+                        <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</td>
+                        <td class="p-3">
+                            <p class="font-semibold">{{ $item->mahasiswa->name }}</p>
+                            <p class="mt-1 text-xs text-gray-500">{{ $item->tugasAkhir?->judul ?? '-' }}</p>
                         </td>
-
-                        <td class="px-4 py-3">
-                            <span class="{{ $statusClass[$item['status']] }} inline-block rounded-full border px-3 py-1 text-xs font-semibold">
-                                {{ $item['status'] }}
-                            </span>
+                        <td class="p-3">{{ $item->waktu?->format('j F Y') ?? '-' }}</td>
+                        <td class="p-3">{{ $item->peran_dosen }}</td>
+                        <td class="p-3 font-semibold">
+                            {{ $item->nilai !== null ? number_format((float) $item->nilai, 2, ',', '.') : '-' }}
                         </td>
-
-                        <td class="px-4 py-3">
-                            <div class="flex justify-center gap-2">
-                                @if ($item['status'] === 'Belum dinilai')
-                                    <button type="button"
-                                            class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-400"
-                                            disabled>
-                                        Lihat
-                                    </button>
-
-                                   <a href="{{ route('dosen.input-nilai.sempro', ['nama' => urlencode($item['mahasiswa'])]) }}"
-                                   class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
-                                   Input nilai
+                        <td class="p-3">
+                            @if($status === 'menunggu_validasi')
+                                <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Menunggu Validasi</span>
+                            @elseif($status === 'dikembalikan')
+                                <span class="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">Dikembalikan</span>
+                            @elseif($item->nilaiTervalidasi())
+                                <span class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">Tervalidasi</span>
+                            @else
+                                <span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">Belum Dinilai</span>
+                            @endif
+                        </td>
+                        <td class="p-3">
+                            @if($item->nilaiTervalidasi() || $status === 'menunggu_validasi')
+                                <a href="{{ route('dosen.nilai.show', $item) }}" class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50">Lihat</a>
+                            @elseif(!$isAssignedEvaluator)
+                                <span class="text-xs text-gray-500">Menunggu dosen penilai</span>
+                            @else
+                                <a href="{{ route('dosen.nilai', $item) }}" class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
+                                    {{ $status === 'dikembalikan' ? 'Ubah Nilai' : 'Input Nilai' }}
                                 </a>
-                                @elseif ($item['status'] === 'Menunggu validasi')
-                                    <button type="button"
-                                            class="lihat-button rounded-md border border-gray-300 px-3 py-1.5 text-xs"
-                                            data-nama="{{ $item['mahasiswa'] }}"
-                                            data-nilai="{{ $item['nilai'] }}">
-                                        Lihat
-                                    </button>
-
-                                    <button type="button"
-                                            class="nilai-button rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-400"
-                                            disabled>
-                                        -
-                                    </button>
-                                @elseif ($item['status'] === 'Tervalidasi')
-                                    <button type="button"
-                                            class="lihat-button rounded-md border border-gray-300 px-3 py-1.5 text-xs"
-                                            data-nama="{{ $item['mahasiswa'] }}"
-                                            data-nilai="{{ $item['nilai'] }}">
-                                        Lihat
-                                    </button>
-
-                                    <button type="button"
-                                            class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-400"
-                                            disabled>
-                                        -
-                                    </button>
-                                @elseif ($item['status'] === 'Dikembalikan')
-                                    <button type="button"
-                                            class="lihat-button rounded-md border border-gray-300 px-3 py-1.5 text-xs"
-                                            data-nama="{{ $item['mahasiswa'] }}"
-                                            data-nilai="{{ $item['nilai'] }}">
-                                        Lihat
-                                    </button>
-
-                                    <button type="button"
-                                            class="nilai-button rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-                                            data-nama="{{ $item['mahasiswa'] }}"
-                                            data-status="{{ $item['status'] }}"
-                                            data-nilai="{{ $item['nilai'] }}">
-                                        Ubah nilai
-                                    </button>
-                                @endif
-                            </div>
+                            @endif
                         </td>
                     </tr>
                 @empty
-                    <tr>
-                        <td colspan="8" class="px-4 py-8 text-center text-gray-500">
-                            Belum ada mahasiswa yang dapat dinilai.
-                        </td>
-                    </tr>
+                    <tr><td colspan="8" class="p-8 text-center text-gray-500">Belum ada ujian selesai yang perlu dinilai.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+</section>
 
-    <div class="rounded-lg bg-white px-4 py-3 text-xs text-gray-500 shadow-sm">
-        Nilai yang kamu input akan divalidasi oleh prodi sebelum menjadi nilai resmi
-    </div>
-</div>
-
-{{-- Modal nilai --}}
-<div id="nilai-modal"
-     class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
-    <div class="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
-        <h2 id="nilai-modal-title" class="mb-5 text-lg font-bold">
-            Input Nilai
-        </h2>
-
-        <form id="nilai-form">
-            <label for="nilai-akhir" class="mb-2 block text-sm font-medium">
-                Nilai Akhir
-            </label>
-
-            <input id="nilai-akhir"
-                   type="number"
-                   min="0"
-                   max="100"
-                   step="0.01"
-                   placeholder="0-100"
-                   class="w-full rounded-lg border border-gray-300 px-3 py-2">
-
-            <p id="nilai-mahasiswa"
-               class="mt-2 text-xs text-gray-500">
-            </p>
-
-            <div class="mt-5 flex justify-end gap-2">
-                <button type="button"
-                        id="nilai-batal"
-                        class="rounded-lg border border-gray-300 px-4 py-2 text-sm">
-                    Batal
-                </button>
-
-                <button type="submit"
-                        class="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white">
-                    Simpan
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<script>
-    const filterButtons = document.querySelectorAll('.nilai-filter');
-    const nilaiRows = document.querySelectorAll('.nilai-row');
-
-    filterButtons.forEach((button) => {
-        button.addEventListener('click', () => {
-            const filter = button.dataset.filter;
-
-            filterButtons.forEach((item) => {
-                item.classList.remove(
-                    'border-[#a51d22]',
-                    'bg-[#a51d22]',
-                    'text-white'
-                );
-                item.classList.add(
-                    'border-gray-300',
-                    'bg-white',
-                    'text-gray-700'
-                );
-            });
-
-            button.classList.remove(
-                'border-gray-300',
-                'bg-white',
-                'text-gray-700'
-            );
-            button.classList.add(
-                'border-[#a51d22]',
-                'bg-[#a51d22]',
-                'text-white'
-            );
-
-            nilaiRows.forEach((row) => {
-                row.style.display =
-                    filter === 'semua' || row.dataset.jenis === filter
-                        ? ''
-                        : 'none';
-            });
-        });
-    });
-
-    const nilaiModal = document.getElementById('nilai-modal');
-    const nilaiInput = document.getElementById('nilai-akhir');
-    const nilaiMahasiswa = document.getElementById('nilai-mahasiswa');
-    const nilaiModalTitle = document.getElementById('nilai-modal-title');
-
-    document.querySelectorAll('.nilai-button').forEach((button) => {
-        button.addEventListener('click', () => {
-            nilaiModalTitle.textContent =
-                button.dataset.status === 'Dikembalikan'
-                    ? 'Ubah Nilai'
-                    : 'Input Nilai';
-
-            nilaiMahasiswa.textContent =
-                'Mahasiswa: ' + button.dataset.nama;
-
-            nilaiInput.value = button.dataset.nilai || '';
-
-            nilaiModal.classList.remove('hidden');
-            nilaiModal.classList.add('flex');
-        });
-    });
-
-    document.getElementById('nilai-batal').addEventListener('click', () => {
-        nilaiModal.classList.add('hidden');
-        nilaiModal.classList.remove('flex');
-    });
-
-    document.getElementById('nilai-form').addEventListener('submit', (event) => {
-        event.preventEvent();
-        alert('Nilai berhasil disimpan. Untuk penyimpanan permanen, sambungkan form ini ke database.');
-        nilaiModal.classList.add('hidden');
-        nilaiModal.classList.remove('flex');
-    });
-
-    nilaiModal.addEventListener('click', (event) => {
-        if (event.target === nilaiModal) {
-            nilaiModal.classList.add('hidden');
-            nilaiModal.classList.remove('flex');
-        }
-    });
-</script>
+<p class="mt-4 rounded-lg bg-[#f5f3fb] px-4 py-3 text-xs text-gray-500">
+    Nilai yang Anda kirim akan divalidasi oleh Prodi sebelum ditampilkan sebagai nilai resmi mahasiswa.
+</p>
 @endsection

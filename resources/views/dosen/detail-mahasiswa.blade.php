@@ -2,142 +2,85 @@
 
 @section('title', 'Detail Mahasiswa - SIMTA')
 @section('page-label', 'Detail Mahasiswa')
-@section('header-title', 'Detail Mahasiswa')
-@section('header-subtitle', 'Informasi administrasi tugas akhir')
+@section('page-description', 'Informasi administrasi tugas akhir')
 
 @section('content')
-@php
-    $tahapan = [
-        'Pengajuan Judul',
-        'Penetapan Pembimbing',
-        'Sempro',
-        'Sidang/Komprehensif',
-    ];
-
-    $statusClass = match ($mahasiswa['status']) {
-        'Sempro' => 'bg-yellow-400 text-yellow-800',
-        'Sidang' => 'bg-green-400 text-green-900',
-        'Pembimbing Ditentukan' => 'bg-indigo-400 text-indigo-950',
-        default => 'bg-gray-400 text-white',
-    };
-@endphp
-
 <div class="space-y-5">
-    <a href="{{ route('dosen.mahasiswa-saya') }}"
-       class="inline-flex items-center gap-3 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm hover:bg-gray-50">
-        <span aria-hidden="true">←</span>
-        <span>Kembali</span>
+    <a href="{{ route('dosen.mahasiswa') }}" class="inline-flex rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold">
+        ← &nbsp; Kembali
     </a>
 
-    {{-- Progres tugas akhir --}}
-    <section class="rounded-lg bg-white p-5 shadow-sm md:p-7">
-        <h2 class="mb-6 font-bold">Progres Tugas Akhir</h2>
-
-        <div class="grid grid-cols-2 gap-5 md:grid-cols-4 md:gap-2">
-            @foreach ($tahapan as $index => $tahap)
-                @php
-                    $selesai = ($index + 1) <= $mahasiswa['tahap'];
-                @endphp
-
-                <div class="relative flex flex-col items-center text-center">
-                    @if ($index < count($tahapan) - 1)
-                        <div class="absolute left-1/2 top-3 hidden h-0.5 w-full md:block
-                            {{ $index + 1 < $mahasiswa['tahap'] ? 'bg-blue-700' : 'bg-gray-300' }}">
-                        </div>
+    <section class="rounded-xl border border-gray-200 bg-white p-5">
+        <h1 class="font-bold">Progres Tugas Akhir</h1>
+        <div class="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+            @foreach($steps as $index => $step)
+                <div class="relative text-center">
+                    @if($index > 0)
+                        <div class="absolute right-1/2 top-4 -z-0 hidden h-0.5 w-full {{ $steps[$index - 1]['done'] ? 'bg-blue-600' : 'bg-gray-200' }} md:block"></div>
                     @endif
-
-                    <div class="relative z-10 flex h-6 w-6 items-center justify-center rounded-full border text-xs
-                        {{ $selesai ? 'border-blue-700 bg-blue-700 text-white' : 'border-gray-300 bg-white text-gray-500' }}">
-                        {{ $selesai ? '✓' : $index + 1 }}
-                    </div>
-
-                    <p class="mt-2 text-xs font-semibold
-                        {{ $selesai ? 'text-gray-900' : 'text-gray-400' }}">
-                        {{ $tahap }}
-                    </p>
+                    <span class="relative z-10 mx-auto flex h-8 w-8 items-center justify-center rounded-full {{ $step['done'] ? 'bg-blue-700 text-white' : 'border border-gray-300 bg-white text-gray-500' }}">
+                        {{ $step['done'] ? '✓' : $index + 1 }}
+                    </span>
+                    <span class="mt-2 block text-xs font-semibold {{ $step['done'] ? 'text-gray-900' : 'text-gray-500' }}">{{ $step['label'] }}</span>
                 </div>
             @endforeach
         </div>
     </section>
 
-    {{-- Data dan informasi pembimbing --}}
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <section class="rounded-lg bg-white p-5 shadow-sm md:p-7 lg:col-span-2">
-            <h2 class="mb-4 font-bold">Data Mahasiswa</h2>
-
-            <dl class="divide-y divide-gray-300 text-sm">
-                <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[120px_1fr] sm:gap-4">
-                    <dt class="font-semibold text-gray-600">Nama</dt>
-                    <dd>{{ $mahasiswa['nama'] }}</dd>
-                </div>
-
-                <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[120px_1fr] sm:gap-4">
-                    <dt class="font-semibold text-gray-600">NIM</dt>
-                    <dd>{{ $mahasiswa['nim'] }}</dd>
-                </div>
-
-                <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[120px_1fr] sm:gap-4">
-                    <dt class="font-semibold text-gray-600">Program Studi</dt>
-                    <dd>{{ $mahasiswa['program_studi'] }}</dd>
-                </div>
-
-                <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[120px_1fr] sm:gap-4">
-                    <dt class="font-semibold text-gray-600">Judul</dt>
-                    <dd>{{ $mahasiswa['judul'] }}</dd>
-                </div>
-
-                <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[120px_1fr] sm:gap-4">
-                    <dt class="font-semibold text-gray-600">Peran Saya</dt>
-                    <dd>{{ $mahasiswa['peran'] }}</dd>
-                </div>
-
-                <div class="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[120px_1fr] sm:gap-4">
-                    <dt class="font-semibold text-gray-600">Status</dt>
-                    <dd>
-                        <span class="{{ $statusClass }} inline-block rounded px-3 py-1 text-xs font-semibold">
-                            {{ $mahasiswa['status'] }}
-                        </span>
-                    </dd>
-                </div>
+    <div class="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(260px,0.9fr)]">
+        <section class="rounded-xl border border-gray-200 bg-white p-5">
+            <h2 class="font-bold">Data Mahasiswa</h2>
+            <dl class="mt-4 divide-y divide-gray-200 text-sm">
+                <div class="grid grid-cols-[120px_1fr] gap-3 py-3"><dt class="font-semibold">Nama</dt><dd>{{ $tugasAkhir->mahasiswa->name }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-3 py-3"><dt class="font-semibold">NIM</dt><dd>{{ $tugasAkhir->mahasiswa->nim ?: '-' }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-3 py-3"><dt class="font-semibold">Program Studi</dt><dd>{{ $tugasAkhir->mahasiswa->program_studi ?: 'Sistem Informasi' }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-3 py-3"><dt class="font-semibold">Judul</dt><dd>{{ $tugasAkhir->judul }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-3 py-3"><dt class="font-semibold">Peran Saya</dt><dd>{{ implode(', ', $roles) }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-3 py-3"><dt class="font-semibold">Status</dt><dd>{{ $tugasAkhir->status }}</dd></div>
             </dl>
         </section>
 
         <div class="space-y-5">
-            <section class="rounded-lg bg-white p-5 shadow-sm md:p-7">
-                <h2 class="mb-4 font-bold">Dosen Pembimbing</h2>
-
-                <div class="divide-y divide-gray-300">
+            <section class="rounded-xl border border-gray-200 bg-white p-5">
+                <h2 class="font-bold">Dosen Pembimbing</h2>
+                <div class="mt-3 divide-y divide-gray-100 text-sm">
                     <div class="flex items-center gap-3 py-3">
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-700 text-xs font-bold text-white">
-                            I
-                        </span>
+                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-blue-700 font-semibold text-white">I</span>
                         <div>
-                            <p class="text-sm font-semibold">Pembimbing I</p>
-                            <p class="text-xs text-gray-500">{{ $mahasiswa['pembimbing_1'] }}</p>
+                            <p class="font-semibold">Pembimbing I</p>
+                            <p class="text-xs text-gray-500">
+                                {{ (int) $tugasAkhir->dosen_pembimbing_1 === (int) Auth::id() ? 'Kamu' : ($tugasAkhir->dosenPembimbing1?->name ?? 'Belum ditetapkan') }}
+                            </p>
                         </div>
                     </div>
-
                     <div class="flex items-center gap-3 py-3">
-                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-700 text-xs font-bold text-white">
-                            II
-                        </span>
+                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-blue-700 font-semibold text-white">II</span>
                         <div>
-                            <p class="text-sm font-semibold">Pembimbing II</p>
-                            <p class="text-xs text-gray-500">{{ $mahasiswa['pembimbing_2'] }}</p>
+                            <p class="font-semibold">Pembimbing II</p>
+                            <p class="text-xs text-gray-500">
+                                {{ (int) $tugasAkhir->dosen_pembimbing_2 === (int) Auth::id() ? 'Kamu' : ($tugasAkhir->dosenPembimbing2?->name ?? 'Belum ditetapkan') }}
+                            </p>
                         </div>
                     </div>
                 </div>
             </section>
 
-            <section class="rounded-lg bg-white p-5 shadow-sm md:p-7">
-                <h2 class="mb-4 font-bold">SK Pembimbing</h2>
-
-                {{-- Ganti # dengan URL/path file SK bila dokumennya sudah tersedia --}}
-                <a href="#"
-                   class="block rounded-lg border border-gray-300 px-4 py-2 text-center text-sm font-semibold hover:bg-gray-50">
-                    Unduh SK
-                </a>
-            </section>
+            @if($suratKeputusan->isNotEmpty())
+                <section class="rounded-xl border border-gray-200 bg-white p-5">
+                    <h2 class="font-bold">SK Terkait</h2>
+                    <div class="mt-3 space-y-3">
+                        @foreach($suratKeputusan as $surat)
+                            <div>
+                                <p class="mb-2 text-sm">{{ $surat['label'] }}</p>
+                                <a href="{{ route('surat-keputusan.download', ['jenis' => $surat['jenis'], 'id' => $surat['id']]) }}"
+                                   class="inline-flex rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold hover:bg-gray-50">
+                                    Unduh SK
+                                </a>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
         </div>
     </div>
 </div>

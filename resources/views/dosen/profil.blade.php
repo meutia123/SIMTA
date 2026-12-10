@@ -1,119 +1,80 @@
 @extends('layouts.dosen')
 
-@section('title', 'Profil - SIMTA')
+@section('title', 'Profil Dosen - SIMTA')
 @section('page-label', 'Profil')
-@section('header-title', 'Profil')
-@section('header-subtitle', 'Data diri dan keamanan akun')
+@section('page-description', 'Data diri dan keamanan akun')
 
 @section('content')
-<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-    <div class="rounded-lg border bg-white p-8 text-center">
-        @if (auth()->user()->foto)
-            <img
-                src="{{ asset('storage/' . auth()->user()->foto) }}"
-                alt="Foto profil {{ $profil['nama'] }}"
-                class="mx-auto h-24 w-24 rounded-full object-cover"
-            >
-        @else
-            <div class="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-gray-500 text-3xl text-white">
-                {{ strtoupper(substr($profil['nama'], 0, 1)) }}
-            </div>
-        @endif
-
-        <h2 class="mt-4 font-bold">{{ $profil['nama'] }}</h2>
-        <p class="mb-4 mt-1 text-xs text-gray-500">NIDN: {{ $profil['nidn'] }}</p>
-
-        @if (session('success'))
-            <p class="mt-3 text-sm text-green-600">{{ session('success') }}</p>
-        @endif
-
-        @if ($errors->any())
-            <div class="mt-3 text-left text-sm text-red-600">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
-        @endif
-
-        <form
-            action="{{ route('dosen.profil.foto') }}"
-            method="POST"
-            enctype="multipart/form-data"
-            class="mt-4"
-        >
-            @csrf
-
-            <label
-                for="foto"
-                class="inline-block cursor-pointer rounded border px-5 py-2 text-sm"
-            >
-                Ubah Foto
-            </label>
-
-            <input
-                id="foto"
-                name="foto"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                class="hidden"
-                onchange="this.form.submit()"
-            >
-        </form>
-    </div>
-
-    <div class="space-y-4 lg:col-span-2">
-        <div class="rounded-lg border bg-white p-6">
-            <h2 class="mb-4 font-bold">Data Diri</h2>
-
-            <dl class="divide-y text-xs">
-                <div class="grid grid-cols-3 py-3">
-                    <dt class="font-semibold">NIDN</dt>
-                    <dd class="col-span-2">{{ $profil['nidn'] }}</dd>
-                </div>
-                <div class="grid grid-cols-3 py-3">
-                    <dt class="font-semibold">Nama</dt>
-                    <dd class="col-span-2">{{ $profil['nama'] }}</dd>
-                </div>
-                <div class="grid grid-cols-3 py-3">
-                    <dt class="font-semibold">Program Studi</dt>
-                    <dd class="col-span-2">{{ $profil['program_studi'] }}</dd>
-                </div>
-                <div class="grid grid-cols-3 py-3">
-                    <dt class="font-semibold">Email</dt>
-                    <dd class="col-span-2">{{ $profil['email'] }}</dd>
-                </div>
-                <div class="grid grid-cols-3 py-3">
-                    <dt class="font-semibold">No HP</dt>
-                    <dd class="col-span-2">{{ $profil['no_hp'] }}</dd>
-                </div>
-            </dl>
+<div class="space-y-4">
+    @if(session('success'))
+        <div class="rounded-lg bg-green-100 p-4 text-sm text-green-700">{{ session('success') }}</div>
+    @endif
+    @if($errors->any())
+        <div class="rounded-lg bg-red-100 p-4 text-sm text-red-700">
+            @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
         </div>
+    @endif
 
-        <form method="POST" action="#" class="rounded-lg border bg-white p-6">
-            @csrf
-            <h2 class="mb-4 font-bold">Ganti Password</h2>
+    <div class="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_minmax(0,1.8fr)]">
+        <section class="flex min-h-[420px] flex-col items-center rounded-lg border border-gray-300 bg-white px-6 py-8 text-center">
+            @if(Auth::user()->foto_path)
+                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url(Auth::user()->foto_path) }}"
+                     alt="Foto profil {{ Auth::user()->name }}" class="h-24 w-24 rounded-full object-cover">
+            @else
+                <div class="flex h-24 w-24 items-center justify-center rounded-full bg-[#841719] text-3xl font-semibold text-white">
+                    {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
+                </div>
+            @endif
+            <h1 class="mt-5 font-bold">{{ Auth::user()->name }}</h1>
+            <p class="mt-2 text-sm text-gray-600">{{ Auth::user()->program_studi ?: 'Sistem Informasi' }}</p>
+            <form action="{{ route('dosen.profil.foto') }}" method="POST" enctype="multipart/form-data" class="mt-5">
+                @csrf
+                <input type="file" name="foto" id="fotoProfil" accept=".jpg,.jpeg,.png,.webp" class="sr-only" required>
+                <label for="fotoProfil" class="inline-flex cursor-pointer rounded-md border border-gray-300 bg-white px-7 py-2 text-sm font-semibold">Ubah Foto</label>
+                <button type="submit" id="simpanFotoProfil" class="ml-2 hidden rounded-md bg-[#841719] px-4 py-2 text-sm font-semibold text-white">Simpan</button>
+                <p class="mt-2 text-xs text-gray-500">JPG, PNG, atau WEBP; maksimal 2 MB.</p>
+            </form>
+        </section>
 
-            <div class="space-y-3">
-                <input
-                    type="password"
-                    placeholder="Password lama"
-                    class="w-full rounded border px-3 py-2 text-xs"
-                >
-
-                <input
-                    type="password"
-                    placeholder="Password baru"
-                    class="w-full rounded border px-3 py-2 text-xs"
-                >
-
-                <button
-                    type="submit"
-                    class="rounded bg-[#a51d22] px-5 py-2 text-xs text-white"
-                >
-                    Simpan Perubahan
-                </button>
-            </div>
-        </form>
+        <div class="space-y-4">
+            <section class="rounded-lg border border-gray-300 bg-white px-5 sm:px-7">
+                <h2 class="py-4 font-bold">Data Diri</h2>
+                <dl class="divide-y divide-gray-200 text-sm">
+                    <div class="grid grid-cols-[minmax(100px,0.3fr)_1fr] gap-3 py-3"><dt class="font-medium">Nama</dt><dd>{{ Auth::user()->name }}</dd></div>
+                    <div class="grid grid-cols-[minmax(100px,0.3fr)_1fr] gap-3 py-3"><dt class="font-medium">Program Studi</dt><dd>{{ Auth::user()->program_studi ?: 'Sistem Informasi' }}</dd></div>
+                    <div class="grid grid-cols-[minmax(100px,0.3fr)_1fr] gap-3 py-3"><dt class="font-medium">Email</dt><dd class="break-all">{{ Auth::user()->email }}</dd></div>
+                    <div class="grid grid-cols-[minmax(100px,0.3fr)_1fr] gap-3 py-3"><dt class="font-medium">No HP</dt><dd>{{ Auth::user()->no_hp ?: '-' }}</dd></div>
+                </dl>
+            </section>
+            <section class="rounded-lg border border-gray-300 bg-white px-5 py-4 sm:px-7">
+                <h2 class="font-bold">Ganti Password</h2>
+                <form action="{{ route('dosen.profil.password') }}" method="POST" class="mt-3 space-y-3">
+                    @csrf
+                    <label class="block text-sm font-medium">Password lama
+                        <input type="password" name="current_password" autocomplete="current-password" required class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    </label>
+                    <label class="block text-sm font-medium">Password baru
+                        <input type="password" name="password" autocomplete="new-password" minlength="8" required class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    </label>
+                    <label class="block text-sm font-medium">Konfirmasi password baru
+                        <input type="password" name="password_confirmation" autocomplete="new-password" minlength="8" required class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
+                    </label>
+                    <button class="rounded-md bg-[#841719] px-6 py-2 text-sm font-semibold text-white">Simpan Perubahan</button>
+                </form>
+            </section>
+        </div>
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const foto = document.getElementById('fotoProfil');
+        const simpan = document.getElementById('simpanFotoProfil');
+        foto.addEventListener('change', function() {
+            simpan.classList.toggle('hidden', !this.files.length);
+        });
+    });
+</script>
+@endpush
