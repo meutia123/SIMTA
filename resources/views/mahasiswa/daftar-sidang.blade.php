@@ -2,7 +2,7 @@
 @extends('layouts.app')
 
 @section('title', 'Daftar Sidang - SIMTA')
-@section('page-label', 'Daftar Sidang')
+@section('page-label', 'Daftar Sidang/Komprehensif')
 
 @section('content')
 

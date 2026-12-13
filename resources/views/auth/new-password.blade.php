@@ -27,24 +27,40 @@
             </div>
         @endif
 
-        <form action="{{ route('password.update') }}" method="POST">
+        <form action="{{ ($otp_flow ?? false) ? route('new-password.update') : route('password.update') }}" method="POST">
             @csrf
-            <input type="hidden" name="token" value="{{ $token }}">
-            <input type="hidden" name="email" value="{{ old('email', $email) }}">
+            @if(!($otp_flow ?? false))
+                <input type="hidden" name="token" value="{{ $token }}">
+                <input type="hidden" name="email" value="{{ old('email', $email) }}">
+            @endif
 
-            <input
-                type="password"
-                name="password"
-                placeholder="Password Baru"
-                class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-4"
-                required>
+            <div class="relative mb-4">
+                <input
+                    type="password"
+                    id="otpPassword"
+                    name="password"
+                    placeholder="Password Baru"
+                    autocomplete="new-password"
+                    class="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#841719]"
+                    required>
+                <button type="button" onclick="toggleOtpPassword('otpPassword', 'eyeOtpPassword')" class="absolute inset-y-0 right-0 px-4 text-gray-500" aria-label="Tampilkan password baru">
+                    <span id="eyeOtpPassword">Tampilkan</span>
+                </button>
+            </div>
 
-            <input
-                type="password"
-                name="password_confirmation"
-                placeholder="Konfirmasi Password Baru"
-                class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-5"
-                required>
+            <div class="relative mb-5">
+                <input
+                    type="password"
+                    id="otpPasswordConfirmation"
+                    name="password_confirmation"
+                    placeholder="Konfirmasi Password Baru"
+                    autocomplete="new-password"
+                    class="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#841719]"
+                    required>
+                <button type="button" onclick="toggleOtpPassword('otpPasswordConfirmation', 'eyeOtpPasswordConfirmation')" class="absolute inset-y-0 right-0 px-4 text-gray-500" aria-label="Tampilkan konfirmasi password">
+                    <span id="eyeOtpPasswordConfirmation">Tampilkan</span>
+                </button>
+            </div>
 
             <button
                 type="submit"
@@ -56,5 +72,14 @@
 
     </div>
 
+<script>
+    function toggleOtpPassword(inputId, labelId) {
+        const input = document.getElementById(inputId);
+        const label = document.getElementById(labelId);
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        label.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+    }
+</script>
 </body>
 </html>

@@ -706,6 +706,33 @@ class MahasiswaFeaturesTest extends TestCase
         Storage::disk('public')->assertExists($student->fresh()->foto_path);
     }
 
+    public function test_password_reset_otp_flow_updates_password(): void
+    {
+        Notification::fake();
+        $student = User::factory()->create([
+            'email' => 'otp-mahasiswa@example.test',
+            'password' => Hash::make('Old-pass-123'),
+        ]);
+
+        $response = $this->post(route('password.email'), ['email' => $student->email]);
+        $response->assertRedirect(route('verify-otp'));
+
+        $otp = session('otp_debug');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $otp);
+
+        $this->post(route('verify-otp.submit'), ['otp' => $otp])
+            ->assertRedirect(route('new-password'));
+
+        $this->post(route('new-password.update'), [
+            'password' => 'Otp-pass-456',
+            'password_confirmation' => 'Otp-pass-456',
+        ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success');
+
+        $this->assertTrue(Hash::check('Otp-pass-456', $student->fresh()->password));
+    }
+
     public function test_password_reset_link_and_reset_token_update_the_password(): void
     {
         Notification::fake();

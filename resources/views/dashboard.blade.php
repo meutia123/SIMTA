@@ -48,10 +48,34 @@
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach([
-            ['Pengajuan Judul', 'Menunggu Pembimbing', 'tugas-akhir.ajukan-judul', '▤', 'bg-[#ede4ff] text-[#7240c8]'],
-            ['Pembimbing', 'Menunggu Penetapan', 'tugas-akhir', '♟', 'bg-[#ffe5d1] text-[#d66b18]'],
-            ['Pendaftaran Sempro', 'Belum Mendaftar', 'tugas-akhir.daftar-sempro', '▣', 'bg-[#c9f3df] text-[#238d61]'],
-            ['Pendaftaran Sidang Skripsi', 'Belum Mendaftar', 'tugas-akhir.daftar-sidang', '🎓', 'bg-[#ffd9dc] text-[#b52b34]'],
+            [
+                'Pengajuan Judul',
+                $tugasAkhir ? $tugasAkhir->status : 'Belum Mengajukan',
+                $tugasAkhir ? 'tugas-akhir' : 'tugas-akhir.ajukan-judul',
+                '▤',
+                'bg-[#ede4ff] text-[#7240c8]'
+            ],
+            [
+                'Pembimbing',
+                $tugasAkhir?->dosen_pembimbing_1 && $tugasAkhir?->dosen_pembimbing_2 ? 'Sudah Ditetapkan' : 'Menunggu Penetapan',
+                'tugas-akhir',
+                '♟',
+                'bg-[#ffe5d1] text-[#d66b18]'
+            ],
+            [
+                'Pendaftaran Sempro',
+                $tugasAkhir?->jadwals?->contains(fn ($item) => $item->jenis === 'sempro') ? 'Terdaftar' : 'Belum Mendaftar',
+                'tugas-akhir.daftar-sempro',
+                '▣',
+                'bg-[#c9f3df] text-[#238d61]'
+            ],
+            [
+                'Pendaftaran Sidang/Komprehensif',
+                $tugasAkhir?->jadwals?->contains(fn ($item) => $item->jenis === 'sidang') ? 'Terdaftar' : 'Belum Mendaftar',
+                'tugas-akhir.daftar-sidang',
+                '🎓',
+                'bg-[#ffd9dc] text-[#b52b34]'
+            ],
         ] as [$label, $subtitle, $routeName, $icon, $color])
             <a href="{{ route($routeName) }}" class="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-sm">
                 <span class="flex items-center gap-3"><span class="flex h-12 w-12 items-center justify-center rounded-lg {{ $color }}">{{ $icon }}</span><span><span class="block text-sm font-bold">{{ $label }}</span><span class="mt-1 block text-xs font-semibold text-[#841719]">{{ $subtitle }}</span></span></span><span class="text-lg text-gray-500">›</span>

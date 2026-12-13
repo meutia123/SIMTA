@@ -38,8 +38,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/forgot-password', [AuthController::class, 'sendPasswordResetLink'])->name('password.email');
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
-    Route::get('/verify-otp', fn () => redirect()->route('forgot-password'))->name('verify-otp');
-    Route::get('/new-password', fn () => redirect()->route('forgot-password'))->name('new-password');
+    Route::get('/verify-otp', [AuthController::class, 'showVerifyOtp'])->name('verify-otp');
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->name('verify-otp.submit');
+    Route::get('/new-password', [AuthController::class, 'showOtpNewPassword'])->name('new-password');
+    Route::post('/new-password', [AuthController::class, 'resetPasswordFromOtp'])->name('new-password.update');
     Route::view('/logout/success', 'auth.logout-success')->name('logout.success');
 });
 

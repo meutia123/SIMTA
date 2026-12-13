@@ -19,10 +19,28 @@
             Masukkan kode verifikasi yang telah dikirim ke email
         </p>
 
-        <form action="{{ route('new-password') }}" method="GET">
+        @if(session('status'))
+            <div class="mb-4 rounded-lg bg-green-100 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
+        @endif
+        @if(app()->environment(['local', 'testing']) && session('otp_debug'))
+            <div class="mb-4 rounded-lg bg-blue-100 px-4 py-3 text-sm text-blue-800">
+                Demo OTP: <strong>{{ session('otp_debug') }}</strong>
+            </div>
+        @endif
+        @error('otp')
+            <div class="mb-4 rounded-lg bg-red-100 px-4 py-3 text-sm text-red-700">{{ $message }}</div>
+        @enderror
+
+        <form action="{{ route('verify-otp.submit') }}" method="POST">
+            @csrf
 
             <input
                 type="text"
+                name="otp"
+                value="{{ old('otp') }}"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
                 placeholder="Masukkan Kode OTP"
                 class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-5 focus:outline-none focus:ring-2 focus:ring-[#841719]"
                 required>

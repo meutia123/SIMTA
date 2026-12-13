@@ -95,8 +95,19 @@ class AuthController extends Controller
 
         $status = PasswordBroker::sendResetLink($request->only('email'));
 
-        if (in_array($status, [PasswordBroker::RESET_LINK_SENT, PasswordBroker::INVALID_USER], true)) {
-            return back()->with('status', 'Jika email terdaftar, tautan reset password akan dikirim.');
+        if ($status === PasswordBroker::RESET_LINK_SENT) {
+            $otp = (string) random_int(100000, 999999);
+            $request->session()->put('password_reset', [
+                'email' => $request->email,
+                'otp_hash' => Hash::make($otp),
+                'expires_at' => now()->addMinutes(10)->timestamp,
+                'verified' => false,
+            ]);
+
+            return redirect()
+                ->route('verify-otp')
+                ->with('otp_debug', app()->environment(['local', 'testing']) ? $otp : null)
+                ->with('status', 'Kode OTP telah dikirim ke email Anda.');
         }
 
         throw ValidationException::withMessages([
@@ -139,6 +150,85 @@ class AuthController extends Controller
         throw ValidationException::withMessages([
             'email' => [__($status)],
         ]);
+    }
+
+    public function showVerifyOtp(Request $request)
+    {
+        if (!$request->session()->has('password_reset')) {
+            return redirect()->route('forgot-password');
+        }
+
+        return view('auth.verify-otp');
+    }
+
+    public function verifyOtp(Request $request)
+    {
+        $validated = $request->validate([
+            'otp' => 'required|string|size:6',
+        ], [
+            'otp.required' => 'Kode OTP wajib diisi.',
+            'otp.size' => 'Kode OTP harus 6 digit.',
+        ]);
+
+        $passwordReset = $request->session()->get('password_reset');
+        if (!$passwordReset
+            || (int) ($passwordReset['expires_at'] ?? 0) < now()->timestamp
+            || !Hash::check($validated['otp'], $passwordReset['otp_hash'])) {
+            throw ValidationException::withMessages([
+                'otp' => 'Kode OTP tidak valid atau sudah kedaluwarsa.',
+            ]);
+        }
+
+        $passwordReset['verified'] = true;
+        $request->session()->put('password_reset', $passwordReset);
+
+        return redirect()->route('new-password');
+    }
+
+    public function showOtpNewPassword(Request $request)
+    {
+        $passwordReset = $request->session()->get('password_reset');
+        if (!($passwordReset['verified'] ?? false)
+            || (int) ($passwordReset['expires_at'] ?? 0) < now()->timestamp) {
+            return redirect()->route('forgot-password');
+        }
+
+        return view('auth.new-password', [
+            'token' => null,
+            'email' => $passwordReset['email'],
+            'otp_flow' => true,
+        ]);
+    }
+
+    public function resetPasswordFromOtp(Request $request)
+    {
+        $passwordReset = $request->session()->get('password_reset');
+        if (!($passwordReset['verified'] ?? false)
+            || (int) ($passwordReset['expires_at'] ?? 0) < now()->timestamp) {
+            return redirect()->route('forgot-password')->withErrors([
+                'email' => 'Sesi verifikasi OTP sudah kedaluwarsa.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ]);
+
+        $user = User::where('email', $passwordReset['email'])->first();
+        if (!$user) {
+            throw ValidationException::withMessages([
+                'password' => 'Akun untuk email tersebut tidak ditemukan.',
+            ]);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make($validated['password']),
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        $request->session()->forget('password_reset');
+
+        return redirect()->route('login')->with('success', 'Password berhasil diperbarui.');
     }
 
     public function updatePassword(Request $request)

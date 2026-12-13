@@ -72,7 +72,7 @@
                         {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
                     </div>
                     <div class="min-w-0 flex-1">
-                        <p class="text-[9px] font-bold">Prodi</p>
+                        <p class="text-[9px] font-bold">Prodi / Program Studi</p>
                         <p class="text-[8px] text-gray-200 truncate">
                             Sistem Informasi
                         </p>

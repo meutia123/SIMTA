@@ -2,7 +2,7 @@
 @extends('layouts.app')
 
 @section('title', 'Daftar Sempro - SIMTA')
-@section('page-label', 'Daftar Seminar Proposal')
+@section('page-label', 'Daftar Seminar Proposal (Sempro)')
 
 @section('content')
 
