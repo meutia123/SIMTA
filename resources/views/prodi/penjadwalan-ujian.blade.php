@@ -1,13 +1,13 @@
 @extends('layouts.prodi')
 
-@section('title', 'Penjadwalan Sempro - SIMTA')
+@section('title', 'Penjadwalan ' . $jenisLabel . ' - SIMTA')
 @section('page-label', 'Penjadwalan Sekretaris Prodi')
-@section('page-description', 'Atur waktu dan lokasi setelah tim penguji Sempro ditetapkan.')
+@section('page-description', 'Atur waktu dan lokasi setelah tim penguji ditetapkan.')
 
 @section('content')
 <div class="mx-auto max-w-3xl space-y-5">
-    <a href="{{ route('prodi.sempro') }}" class="inline-flex rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold">
-        ← Kembali ke Kelola Sempro
+    <a href="{{ route($jenis === 'sempro' ? 'prodi.sempro' : 'prodi.sidang') }}" class="inline-flex rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold">
+        ← Kembali ke {{ $jenis === 'sempro' ? 'Kelola Sempro' : 'Kelola Sidang' }}
     </a>
 
     @if(session('success'))
@@ -21,7 +21,7 @@
 
     <section class="rounded-xl border border-gray-200 bg-white p-6">
         <div class="border-b border-gray-100 pb-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-[#596329]">Sistem Penjadwalan Sempro</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-[#596329]">Sistem Penjadwalan {{ $jenisLabel }}</p>
             <h1 class="mt-1 text-xl font-bold">{{ $jadwal->mahasiswa->name }}</h1>
             <p class="mt-1 text-sm text-gray-600">{{ $jadwal->tugasAkhir?->judul ?? 'Judul tugas akhir tidak tersedia' }}</p>
         </div>
@@ -33,13 +33,16 @@
                     <li>{{ $penguji->name }}</li>
                 @endforeach
             </ul>
+            @if($jadwal->penguji->isEmpty())
+                <p class="mt-2 text-sm text-gray-800">{{ $jadwal->dosen_penguji }}</p>
+            @endif
         </div>
 
-        <form action="{{ route('prodi.sempro.penjadwalan.store', $jadwal) }}" method="POST" class="mt-5 space-y-4">
+        <form action="{{ route($jenis === 'sempro' ? 'prodi.sempro.penjadwalan.store' : 'prodi.sidang.penjadwalan.store', $jadwal) }}" method="POST" class="mt-5 space-y-4">
             @csrf
             @method('PUT')
             <label class="block text-sm font-semibold">
-                Tanggal dan waktu Sempro
+                Tanggal dan waktu {{ $jenisLabel }}
                 <input type="datetime-local" name="waktu" required min="{{ now()->format('Y-m-d\TH:i') }}"
                        value="{{ old('waktu', $jadwal->waktu?->format('Y-m-d\TH:i')) }}"
                        class="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 font-normal">

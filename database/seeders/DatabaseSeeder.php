@@ -200,5 +200,7 @@ class DatabaseSeeder extends Seeder
                 'user_id' => User::where('nim', 'PRODI001')->value('id'),
             ]
         );
+
+        $this->call(ElvaFitriDemoSeeder::class);
     }
 }

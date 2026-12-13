@@ -48,9 +48,11 @@
                         <th class="p-3">No</th>
                         <th class="p-3">Mahasiswa</th>
                         <th class="p-3">Judul Tugas Akhir</th>
-                        <th class="p-3">Jadwal / Lokasi</th>
-                        <th class="p-3">Tim Penguji</th>
-                        <th class="p-3">Hasil</th>
+                        <th class="p-3">{{ $jenis === 'sidang' ? 'Jadwal' : 'Jadwal / Lokasi' }}</th>
+                        @if($jenis === 'sempro')
+                            <th class="p-3">Tim Penguji</th>
+                            <th class="p-3">Hasil</th>
+                        @endif
                         <th class="p-3">Status</th>
                         <th class="p-3">Aksi</th>
                     </tr>
@@ -68,40 +70,42 @@
                                 <p>{{ $item->waktu?->format('d M Y, H.i') ?? 'Belum ditentukan' }}</p>
                                 <p class="mt-1 text-gray-500">{{ $item->lokasi ?? '-' }}</p>
                             </td>
-                            <td class="p-3">{{ $item->penguji->pluck('name')->implode(', ') ?: ($item->dosen_penguji ?? '-') }}</td>
+                            @if($jenis === 'sempro')
+                                <td class="p-3">{{ $item->penguji->pluck('name')->implode(', ') ?: ($item->dosen_penguji ?? '-') }}</td>
+                                <td class="p-3">
+                                    @if($item->nilaiTervalidasi())
+                                        <span class="font-semibold {{ $item->hasil === 'Lulus' ? 'text-green-700' : 'text-orange-700' }}">
+                                            {{ $item->hasil }} ({{ rtrim(rtrim(number_format((float) $item->nilai, 2, '.', ''), '0'), '.') }})
+                                        </span>
+                                    @elseif($item->status_validasi_nilai === 'menunggu_validasi')
+                                        <span class="font-semibold text-amber-700">Menunggu Validasi Nilai</span>
+                                    @elseif($item->status_validasi_nilai === 'dikembalikan')
+                                        <span class="font-semibold text-orange-700">Perlu Perbaikan Nilai</span>
+                                    @else
+                                        <span class="text-gray-500">Belum dicatat</span>
+                                    @endif
+                                </td>
+                            @endif
                             <td class="p-3">
-                                @if($item->nilaiTervalidasi())
-                                    <span class="font-semibold {{ $item->hasil === 'Lulus' ? 'text-green-700' : 'text-orange-700' }}">
-                                        {{ $item->hasil }} ({{ rtrim(rtrim(number_format((float) $item->nilai, 2, '.', ''), '0'), '.') }})
-                                    </span>
-                                @elseif($item->status_validasi_nilai === 'menunggu_validasi')
-                                    <span class="font-semibold text-amber-700">Menunggu Validasi Nilai</span>
-                                @elseif($item->status_validasi_nilai === 'dikembalikan')
-                                    <span class="font-semibold text-orange-700">Perlu Perbaikan Nilai</span>
-                                @else
-                                    <span class="text-gray-500">Belum dicatat</span>
-                                @endif
-                            </td>
-                            <td class="p-3">
-                                <span class="rounded-full px-2.5 py-1 font-semibold {{ $item->status === 'selesai' ? 'bg-green-100 text-green-700' : ($item->status === 'terjadwal' ? 'bg-blue-100 text-blue-700' : ($item->status === 'ditolak' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700')) }}">
-                                    {{ ucfirst($item->status) }}
+                                <span class="rounded-full px-2.5 py-1 font-semibold {{ $item->status === 'selesai' || ($jenis === 'sidang' && $item->status === 'terjadwal') ? 'bg-green-100 text-green-700' : ($item->status === 'terjadwal' ? 'bg-blue-100 text-blue-700' : ($item->status === 'ditolak' ? 'bg-red-100 text-red-700' : ($jenis === 'sidang' ? 'bg-orange-100 text-orange-700' : 'bg-yellow-100 text-yellow-700'))) }}">
+                                    {{ $item->status === 'terjadwal' && $jenis === 'sidang' ? 'Dijadwalkan' : ucfirst($item->status) }}
                                 </span>
                             </td>
                             <td class="p-3">
                                 <div class="min-w-52 space-y-2">
                                     @if($item->status === 'menunggu')
-                                        @if($jenis === 'sempro')
-                                            @if($item->penguji->isNotEmpty())
-                                                <a href="{{ route('prodi.sempro.penjadwalan', $item) }}"
-                                                   class="block rounded bg-[#841719] px-3 py-2 text-center font-semibold text-white">
-                                                    Jadwalkan Sempro
-                                                </a>
-                                            @endif
+                                        @if($item->penguji->isNotEmpty())
+                                            <a href="{{ route($jenis === 'sempro' ? 'prodi.sempro.penjadwalan' : 'prodi.sidang.penjadwalan', $item) }}"
+                                               class="block rounded bg-[#841719] px-3 py-2 text-center font-semibold text-white">
+                                                ◷ Jadwalkan
+                                            </a>
+                                        @endif
+                                        @if(in_array($jenis, ['sempro', 'sidang'], true))
                                             <details class="rounded border border-gray-200 p-2">
                                                 <summary class="cursor-pointer font-semibold text-[#596329]">
                                                     {{ $item->penguji->isNotEmpty() ? 'Ubah Tim Penguji' : 'Tetapkan Dosen Penguji' }}
                                                 </summary>
-                                                <form action="{{ route('prodi.sempro.penguji', $item) }}" method="POST" class="mt-3 space-y-2">
+                                                <form action="{{ route($jenis === 'sempro' ? 'prodi.sempro.penguji' : 'prodi.sidang.penguji', $item) }}" method="POST" class="mt-3 space-y-2">
                                                     @csrf
                                                     <label class="block text-[11px] font-semibold">
                                                         Tim Penguji
@@ -116,41 +120,8 @@
                                                         <span class="mt-1 block font-normal text-gray-500">Pilih satu atau beberapa dosen.</span>
                                                     </label>
                                                     <button class="w-full rounded bg-[#841719] px-2 py-1.5 text-[11px] font-semibold text-white">
-                                                        Tetapkan Penguji &amp; Lanjutkan
+                                                        Tetapkan Tim Penguji
                                                     </button>
-                                                </form>
-                                            </details>
-                                        @else
-                                            <details class="rounded border border-gray-200 p-2">
-                                                <summary class="cursor-pointer font-semibold text-[#596329]">Tetapkan Jadwal</summary>
-                                                <form action="{{ route('prodi.jadwal.tetapkan', $item) }}" method="POST" class="mt-3 space-y-2">
-                                                    @csrf
-                                                    @method('PUT')
-                                                    <input type="hidden" name="return_to" value="{{ $jenis }}">
-                                                    <label class="block text-[11px] font-semibold">
-                                                        Waktu
-                                                        <input type="datetime-local" name="waktu" required min="{{ now()->format('Y-m-d\TH:i') }}"
-                                                               value="{{ old('waktu', $item->waktu?->format('Y-m-d\TH:i')) }}"
-                                                               class="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 font-normal">
-                                                    </label>
-                                                    <label class="block text-[11px] font-semibold">
-                                                        Lokasi
-                                                        <input type="text" name="lokasi" required maxlength="255" value="{{ old('lokasi', $item->lokasi) }}"
-                                                               class="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 font-normal">
-                                                    </label>
-                                                    <label class="block text-[11px] font-semibold">
-                                                        Tim Penguji
-                                                        <select name="dosen_penguji_ids[]" multiple required size="4"
-                                                                class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 font-normal">
-                                                            @foreach($dosen as $pengajar)
-                                                                <option value="{{ $pengajar->id }}" {{ $item->penguji->contains('id', $pengajar->id) ? 'selected' : '' }}>
-                                                                    {{ $pengajar->name }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                        <span class="mt-1 block font-normal text-gray-500">Pilih satu atau beberapa dosen.</span>
-                                                    </label>
-                                                    <button class="w-full rounded bg-[#841719] px-2 py-1.5 text-[11px] font-semibold text-white">Simpan Informasi Jadwal</button>
                                                 </form>
                                             </details>
                                         @endif
@@ -166,12 +137,10 @@
                                             </form>
                                         </details>
                                     @elseif($item->status === 'terjadwal')
-                                        @if($jenis === 'sempro')
-                                            <a href="{{ route('prodi.sempro.penjadwalan', $item) }}"
-                                               class="block rounded border border-[#841719] px-3 py-2 text-center font-semibold text-[#841719]">
-                                                Ubah Jadwal Sempro
-                                            </a>
-                                        @endif
+                                        <a href="{{ route($jenis === 'sempro' ? 'prodi.sempro.penjadwalan' : 'prodi.sidang.penjadwalan', $item) }}"
+                                           class="block rounded bg-[#841719] px-3 py-2 text-center font-semibold text-white">
+                                            ◷ Ubah Jadwal
+                                        </a>
                                         @if($item->waktu && $item->waktu->isPast())
                                             <form action="{{ route('prodi.jadwal.selesai', $item) }}" method="POST">
                                                 @csrf
@@ -207,7 +176,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="p-8 text-center text-gray-500">Belum ada pendaftaran {{ $jenis === 'sempro' ? 'Sempro' : 'Sidang' }}.</td></tr>
+                        <tr><td colspan="{{ $jenis === 'sempro' ? 8 : 6 }}" class="p-8 text-center text-gray-500">Belum ada pendaftaran {{ $jenis === 'sempro' ? 'Sempro' : 'Sidang' }}.</td></tr>
                     @endforelse
                 </tbody>
             </table>

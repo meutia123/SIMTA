@@ -80,10 +80,24 @@ class ProdiReportingTest extends TestCase
             ->assertSee('Angkatan 2024')
             ->assertSee('1/1 (100%)');
 
+        $this->get(route('prodi.laporan', [
+            'periode' => now()->subDay()->format('Y-m'),
+            'q' => 'Mahasiswa Laporan',
+        ]))
+            ->assertOk()
+            ->assertSee('Mahasiswa Laporan');
+
         $export = $this->get(route('prodi.laporan.export'));
         $export->assertDownload('laporan-progres-tugas-akhir-' . now()->subDay()->format('Y-m') . '.csv');
         $this->assertStringContainsString('Mahasiswa Laporan', $export->streamedContent());
         $this->assertStringNotContainsString('Mahasiswa Periode Lain', $export->streamedContent());
+
+        $filteredExport = $this->get(route('prodi.laporan.export', [
+            'periode' => now()->subDay()->format('Y-m'),
+            'q' => 'Mahasiswa Laporan',
+        ]))->assertDownload('laporan-progres-tugas-akhir-' . now()->subDay()->format('Y-m') . '.csv');
+        $this->assertStringContainsString('Mahasiswa Laporan', $filteredExport->streamedContent());
+        $this->assertStringNotContainsString('Mahasiswa Periode Lain', $filteredExport->streamedContent());
 
         $this->get(route('prodi.rekap-dosen', ['periode' => now()->subDay()->format('Y-m')]))
             ->assertOk()
@@ -93,10 +107,61 @@ class ProdiReportingTest extends TestCase
             ->assertSee('Pembimbing 2')
             ->assertSee('Wisuda');
 
+        $this->get(route('prodi.rekap-dosen', [
+            'periode' => now()->subDay()->format('Y-m'),
+            'q' => 'Dosen Kedua',
+        ]))
+            ->assertOk()
+            ->assertSee('Dosen Kedua')
+            ->assertDontSee('Dosen Laporan');
+
         $involvementExport = $this->get(route('prodi.rekap-dosen.export', [
             'periode' => now()->subDay()->format('Y-m'),
+            'q' => 'Dosen Kedua',
         ]))->assertDownload('rekap-keterlibatan-dosen-' . now()->subDay()->format('Y-m') . '.csv');
-        $this->assertStringContainsString('"Dosen Laporan",1,0,1,1', $involvementExport->streamedContent());
         $this->assertStringContainsString('"Dosen Kedua",0,1,0,1', $involvementExport->streamedContent());
+        $this->assertStringNotContainsString('"Dosen Laporan"', $involvementExport->streamedContent());
+    }
+
+    public function test_prodi_can_search_title_comparisons_and_quick_select_advisors(): void
+    {
+        $prodi = User::factory()->create(['role' => 'prodi']);
+        $student = User::factory()->create(['role' => 'mahasiswa']);
+        $otherStudent = User::factory()->create(['role' => 'mahasiswa']);
+        $advisorOne = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Calon Satu']);
+        $advisorTwo = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Calon Dua']);
+        $advisorThree = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Calon Tiga']);
+        $currentTask = TugasAkhir::create([
+            'user_id' => $student->id,
+            'judul' => 'Sistem Informasi Akademik',
+            'topik' => 'Sistem Informasi',
+            'status' => 'Disetujui',
+            'calon_dosen_1' => $advisorOne->id,
+            'calon_dosen_2' => $advisorTwo->id,
+            'calon_dosen_3' => $advisorThree->id,
+        ]);
+        TugasAkhir::create([
+            'user_id' => $otherStudent->id,
+            'judul' => 'Penerapan Sistem Informasi Akademik',
+            'topik' => 'Sistem Informasi',
+            'status' => 'Menunggu',
+            'dosen_pembimbing_1' => $advisorOne->id,
+        ]);
+
+        $this->actingAs($prodi)
+            ->get(route('prodi.pengajuan-tugas-akhir.review', [
+                'tugasAkhir' => $currentTask,
+                'q' => 'Sistem Informasi',
+            ]))
+            ->assertOk()
+            ->assertSee('Penerapan Sistem Informasi Akademik')
+            ->assertSee('Cari judul pembanding');
+
+        $this->get(route('prodi.pengajuan-tugas-akhir.pembimbing', $currentTask))
+            ->assertOk()
+            ->assertSee('Dosen Calon Satu')
+            ->assertSee('1 mahasiswa dibimbing')
+            ->assertSee('Pilih Pembimbing 1')
+            ->assertSee('Pilih Pembimbing 2');
     }
 }

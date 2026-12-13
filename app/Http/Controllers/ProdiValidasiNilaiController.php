@@ -13,9 +13,24 @@ class ProdiValidasiNilaiController extends Controller
     {
         $filters = $request->validate([
             'status' => 'nullable|in:semua,menunggu_validasi,tervalidasi,dikembalikan',
+            'q' => 'nullable|string|max:255',
         ]);
         $status = $filters['status'] ?? 'semua';
         $query = $this->gradeQuery()->with(['mahasiswa', 'tugasAkhir', 'dosenPenilai']);
+
+        if (!empty($filters['q'])) {
+            $search = trim($filters['q']);
+            $query->where(function (Builder $query) use ($search) {
+                $query->whereHas('mahasiswa', function (Builder $query) use ($search) {
+                    $query->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('nim', 'like', '%' . $search . '%');
+                })->orWhereHas('tugasAkhir', function (Builder $query) use ($search) {
+                    $query->where('judul', 'like', '%' . $search . '%');
+                })->orWhereHas('dosenPenilai', function (Builder $query) use ($search) {
+                    $query->where('name', 'like', '%' . $search . '%');
+                });
+            });
+        }
 
         if ($status === 'tervalidasi') {
             $query->where(function ($query) {
@@ -33,6 +48,7 @@ class ProdiValidasiNilaiController extends Controller
         return view('prodi.validasi-nilai', [
             'jadwal' => $query->latest()->get(),
             'status' => $status,
+            'q' => $filters['q'] ?? '',
             'counts' => [
                 'semua' => $this->gradeQuery()->count(),
                 'menunggu_validasi' => $this->gradeQuery()->where('status_validasi_nilai', 'menunggu_validasi')->count(),

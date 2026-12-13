@@ -7,19 +7,33 @@
 @section('content')
 <div class="space-y-5">
     <section class="flex flex-wrap items-end justify-between gap-4">
-        <form action="{{ route('prodi.rekap-dosen') }}" method="GET" class="w-full max-w-xs">
-            <label for="periode" class="block text-sm font-semibold">Periode</label>
-            <select id="periode" name="periode" onchange="this.form.submit()"
-                    class="mt-2 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
-                @forelse($periods as $value => $label)
-                    <option value="{{ $value }}" {{ $periode === $value ? 'selected' : '' }}>{{ $label }}</option>
-                @empty
-                    <option value="">Semua Periode</option>
-                @endforelse
-            </select>
-        </form>
+        <div class="flex flex-wrap items-end gap-3">
+            <form action="{{ route('prodi.rekap-dosen') }}" method="GET" class="w-full max-w-xs">
+                <label for="periode" class="block text-sm font-semibold">Periode</label>
+                <select id="periode" name="periode" onchange="this.form.submit()"
+                        class="mt-2 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                    @forelse($periods as $value => $label)
+                        <option value="{{ $value }}" {{ $periode === $value ? 'selected' : '' }}>{{ $label }}</option>
+                    @empty
+                        <option value="">Semua Periode</option>
+                    @endforelse
+                </select>
+                @if($q !== '')
+                    <input type="hidden" name="q" value="{{ $q }}">
+                @endif
+            </form>
+            <form action="{{ route('prodi.rekap-dosen') }}" method="GET" class="flex gap-2">
+                @if($periode)
+                    <input type="hidden" name="periode" value="{{ $periode }}">
+                @endif
+                <input type="search" name="q" value="{{ $q }}" placeholder="Cari nama dosen"
+                       aria-label="Cari dosen"
+                       class="w-56 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm">
+                <button class="rounded-md bg-[#596329] px-4 py-2 text-sm font-semibold text-white">Cari</button>
+            </form>
+        </div>
 
-        <a href="{{ route('prodi.rekap-dosen.export', $periode ? ['periode' => $periode] : []) }}"
+        <a href="{{ route('prodi.rekap-dosen.export', array_filter(['periode' => $periode, 'q' => $q], fn ($value) => $value !== null && $value !== '')) }}"
            class="inline-flex items-center gap-2 rounded-md bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#681315]">
             <span aria-hidden="true">⬇</span> Unduh Laporan
         </a>

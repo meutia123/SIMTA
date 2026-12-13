@@ -58,13 +58,17 @@ class ProdiTugasAkhirController extends Controller
         ]);
     }
 
-    public function review(TugasAkhir $tugasAkhir)
+    public function review(Request $request, TugasAkhir $tugasAkhir)
     {
+        $filters = $request->validate([
+            'q' => 'nullable|string|max:255',
+        ]);
         $tugasAkhir->load(['mahasiswa', 'calonDosen1', 'calonDosen2', 'calonDosen3', 'dosenPembimbing1', 'dosenPembimbing2']);
 
         return view('prodi.periksa-judul', [
             'tugasAkhir' => $tugasAkhir,
-            'judulSerupa' => $this->findSimilarTitles($tugasAkhir),
+            'judulSerupa' => $this->findSimilarTitles($tugasAkhir, $filters['q'] ?? ''),
+            'search' => $filters['q'] ?? '',
         ]);
     }
 
@@ -84,8 +88,16 @@ class ProdiTugasAkhirController extends Controller
             ->sortBy(fn (User $item) => $suggestedIds->search($item->id))
             ->values();
         $dosen = $rekomendasi;
+        $advisorWorkloads = $rekomendasi->mapWithKeys(function (User $advisor) {
+            $count = TugasAkhir::where(function ($query) use ($advisor) {
+                $query->where('dosen_pembimbing_1', $advisor->id)
+                    ->orWhere('dosen_pembimbing_2', $advisor->id);
+            })->distinct('user_id')->count('user_id');
 
-        return view('prodi.tetapkan-pembimbing', compact('tugasAkhir', 'dosen', 'rekomendasi'));
+            return [$advisor->id => $count];
+        });
+
+        return view('prodi.tetapkan-pembimbing', compact('tugasAkhir', 'dosen', 'rekomendasi', 'advisorWorkloads'));
     }
 
     public function update(Request $request, TugasAkhir $tugasAkhir)
@@ -186,7 +198,7 @@ class ProdiTugasAkhirController extends Controller
         ])->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
-    private function findSimilarTitles(TugasAkhir $current): Collection
+    private function findSimilarTitles(TugasAkhir $current, string $search = ''): Collection
     {
         $normalize = fn (string $title) => preg_replace(
             '/[^\pL\pN\s]/u',
@@ -194,16 +206,21 @@ class ProdiTugasAkhirController extends Controller
             mb_strtolower($title)
         );
         $currentTitle = preg_replace('/\s+/', ' ', trim($normalize($current->judul)));
+        $search = preg_replace('/\s+/', ' ', trim($normalize($search)));
         $matches = collect();
 
         TugasAkhir::with('mahasiswa')
             ->where('id', '!=', $current->id)
             ->get()
-            ->each(function (TugasAkhir $item) use ($currentTitle, $normalize, $matches) {
+            ->each(function (TugasAkhir $item) use ($currentTitle, $search, $normalize, $matches) {
                 $candidateTitle = preg_replace('/\s+/', ' ', trim($normalize($item->judul)));
+                if ($search !== '' && !str_contains($candidateTitle, $search)) {
+                    return;
+                }
+
                 similar_text($currentTitle, $candidateTitle, $similarity);
 
-                if ($similarity >= 80) {
+                if ($search !== '' || $similarity >= 80) {
                     $matches->push([
                         'judul' => $item->judul,
                         'mahasiswa' => $item->mahasiswa->name,

@@ -29,12 +29,12 @@
                     📄 Pengajuan Judul
                 </a>
                 <a href="{{ route('prodi.sempro') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.sempro') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
+                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.sempro*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
                     ▣ Kelola Sempro
                 </a>
                 <a href="{{ route('prodi.sidang') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.sidang') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    ▣ Sidang/Komprehensif
+                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.sidang*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
+                    ▣ Kelola Sidang
                 </a>
                 <a href="{{ route('prodi.validasi-nilai') }}"
                    class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.validasi-nilai*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
@@ -77,12 +77,10 @@
                             Sistem Informasi
                         </p>
                     </div>
-                    <form action="{{ route('logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" title="Logout" class="text-red-300">
-                            ⇥
-                        </button>
-                    </form>
+                    <button type="button" id="btnLogout" title="Keluar" aria-label="Keluar" aria-haspopup="dialog"
+                            aria-controls="modalLogout" class="text-red-300">
+                        ⇥
+                    </button>
                 </div>
             </div>
         </aside>
@@ -98,10 +96,37 @@
                     </p>
                 </div>
                 <div class="flex items-center gap-4">
-                    <form action="{{ route('prodi.pengajuan-tugas-akhir') }}" method="GET" class="hidden md:block">
-                        <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari mahasiswa atau judul..."
-                               aria-label="Cari pengajuan tugas akhir"
+                    @php
+                        $searchRoute = route('prodi.pengajuan-tugas-akhir');
+                        $searchPlaceholder = 'Cari mahasiswa atau judul...';
+                        if (request()->routeIs('prodi.progres-mahasiswa')) {
+                            $searchRoute = route('prodi.progres-mahasiswa');
+                        } elseif (request()->routeIs('prodi.laporan*')) {
+                            $searchRoute = route('prodi.laporan');
+                        } elseif (request()->routeIs('prodi.rekap-dosen*')) {
+                            $searchRoute = route('prodi.rekap-dosen');
+                            $searchPlaceholder = 'Cari nama dosen...';
+                        } elseif (request()->routeIs('prodi.validasi-nilai*')) {
+                            $searchRoute = route('prodi.validasi-nilai');
+                            $searchPlaceholder = 'Cari mahasiswa, judul, dosen...';
+                        } elseif (request()->routeIs('prodi.sempro')) {
+                            $searchRoute = route('prodi.sempro');
+                        } elseif (request()->routeIs('prodi.sidang')) {
+                            $searchRoute = route('prodi.sidang');
+                        } elseif (request()->routeIs('prodi.pengajuan-tugas-akhir.review')) {
+                            $searchRoute = route('prodi.pengajuan-tugas-akhir.review', request()->route('tugasAkhir'));
+                            $searchPlaceholder = 'Cari judul pembanding...';
+                        }
+                    @endphp
+                    <form action="{{ $searchRoute }}" method="GET" class="hidden md:block">
+                        <input type="search" name="q" value="{{ request('q') }}" placeholder="{{ $searchPlaceholder }}"
+                               aria-label="{{ $searchPlaceholder }}"
                                class="bg-[#4b5420] text-white placeholder-gray-200 rounded px-4 py-2 text-xs w-56">
+                        @foreach(['periode', 'tahap', 'status'] as $filter)
+                            @if(request()->filled($filter))
+                                <input type="hidden" name="{{ $filter }}" value="{{ request($filter) }}">
+                            @endif
+                        @endforeach
                     </form>
                     <a href="{{ route('prodi.pengajuan-tugas-akhir', ['status' => 'Menunggu']) }}"
                        title="Pengajuan menunggu" aria-label="Pengajuan menunggu" class="relative text-sm">
@@ -123,6 +148,7 @@
         </div>
     </div>
 </div>
+@include('components.logout-confirmation')
 @stack('scripts')
 </body>
 </html>

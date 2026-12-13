@@ -66,12 +66,10 @@
                             Sistem Informasi
                         </p>
                     </div>
-                    <form action="{{ route('logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" title="Logout" class="text-red-300">
-                            ⇥
-                        </button>
-                    </form>
+                    <button type="button" id="btnLogout" title="Keluar" aria-label="Keluar" aria-haspopup="dialog"
+                            aria-controls="modalLogout" class="text-red-300">
+                        ⇥
+                    </button>
                 </div>
             </div>
         </aside>
@@ -108,6 +106,7 @@
         </div>
     </div>
 </div>
+@include('components.logout-confirmation')
 @stack('scripts')
 </body>
 </html>

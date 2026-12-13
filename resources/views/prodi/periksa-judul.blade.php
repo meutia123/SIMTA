@@ -51,9 +51,17 @@
     </section>
 
     <section class="rounded-xl border border-gray-200 bg-white p-5">
-        <div>
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
             <h2 class="font-bold">Pemeriksaan Kemiripan Judul</h2>
             <p class="mt-1 text-xs text-gray-500">Hasil ini hanya membantu pemeriksaan manual, bukan keputusan otomatis.</p>
+            </div>
+            <form action="{{ route('prodi.pengajuan-tugas-akhir.review', $tugasAkhir) }}" method="GET" class="flex gap-2">
+                <input type="search" name="q" value="{{ $search }}" placeholder="Cari judul pembanding"
+                       aria-label="Cari judul pembanding"
+                       class="w-56 rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                <button class="rounded-lg bg-[#596329] px-4 py-2 text-sm font-semibold text-white">Cari</button>
+            </form>
         </div>
         <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[560px] text-left text-sm">
@@ -68,7 +76,7 @@
                             <td class="p-3">{{ $item['similarity'] }}%</td>
                         </tr>
                     @empty
-                        <tr><td colspan="3" class="p-5 text-center text-gray-500">Tidak ditemukan judul serupa dengan tingkat kemiripan 80% atau lebih.</td></tr>
+                        <tr><td colspan="3" class="p-5 text-center text-gray-500">{{ $search ? 'Tidak ditemukan judul pembanding untuk pencarian ini.' : 'Tidak ditemukan judul serupa dengan tingkat kemiripan 80% atau lebih.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -84,7 +92,7 @@
                       class="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">{{ old('catatan_prodi', $tugasAkhir->catatan_prodi) }}</textarea>
             <div class="mt-4 flex flex-wrap justify-end gap-3">
                 <button type="submit" name="status" value="Perlu Perbaikan" class="rounded-lg border border-[#596329] px-4 py-2 text-sm font-semibold text-[#596329] hover:bg-green-50">
-                    Minta Perbaikan
+                    Perlu Perbaikan
                 </button>
                 <button type="submit" name="status" value="Disetujui" class="rounded-lg bg-[#841719] px-4 py-2 text-sm font-semibold text-white hover:bg-[#681315]">
                     Setujui Judul

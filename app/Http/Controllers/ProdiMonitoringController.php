@@ -49,11 +49,13 @@ class ProdiMonitoringController extends Controller
         $periods = $this->reportPeriods($allRows);
         $filters = $request->validate([
             'periode' => ['nullable', 'date_format:Y-m', Rule::in($periods->keys()->all())],
+            'q' => 'nullable|string|max:255',
         ]);
         $periode = $filters['periode'] ?? $periods->keys()->first();
         $rows = $periode
             ? $allRows->filter(fn (array $row) => $this->periodForRow($row) === $periode)
             : $allRows;
+        $rows = $this->filterRowsBySearch($rows, $filters['q'] ?? '');
         $cohortCounts = $rows
             ->groupBy(fn (array $row) => $row['tugasAkhir']->mahasiswa->angkatan ?: 'Belum diisi')
             ->map(function (Collection $cohortRows, string|int $cohort) {
@@ -80,6 +82,7 @@ class ProdiMonitoringController extends Controller
             'cohortCounts' => $cohortCounts,
             'periods' => $periods,
             'periode' => $periode,
+            'q' => $filters['q'] ?? '',
         ]);
     }
 
@@ -89,11 +92,13 @@ class ProdiMonitoringController extends Controller
         $periods = $this->reportPeriods($allRows);
         $filters = $request->validate([
             'periode' => ['nullable', 'date_format:Y-m', Rule::in($periods->keys()->all())],
+            'q' => 'nullable|string|max:255',
         ]);
         $periode = $filters['periode'] ?? $periods->keys()->first();
         $rows = $periode
             ? $allRows->filter(fn (array $row) => $this->periodForRow($row) === $periode)
             : $allRows;
+        $rows = $this->filterRowsBySearch($rows, $filters['q'] ?? '');
         $csvRows = $rows->map(function (array $row) {
             $task = $row['tugasAkhir'];
             $student = $task->mahasiswa;
@@ -193,51 +198,57 @@ class ProdiMonitoringController extends Controller
 
     private function lecturerInvolvementData(Request $request): array
     {
-        $monthNames = [
-            1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-        ];
-        $periods = Jadwal::whereIn('jenis', ['sempro', 'sidang'])
-            ->whereNotNull('waktu')
-            ->get(['waktu'])
-            ->mapWithKeys(fn (Jadwal $jadwal) => [
-                $jadwal->waktu->format('Y-m') => 'Wisuda '
-                    . $monthNames[(int) $jadwal->waktu->format('n')]
-                    . ' ' . $jadwal->waktu->format('Y'),
-            ])
-            ->sortKeysDesc();
+        $allRows = $this->progressRows();
+        $periods = $this->reportPeriods($allRows);
         $filters = $request->validate([
             'periode' => ['nullable', 'date_format:Y-m', Rule::in($periods->keys()->all())],
+            'q' => 'nullable|string|max:255',
         ]);
         $periode = $filters['periode'] ?? $periods->keys()->first();
         $periodStart = $periode ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->startOfMonth() : null;
         $periodEnd = $periode ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->endOfMonth() : null;
+        $periodRows = $periode
+            ? $allRows->filter(fn (array $row) => $this->periodForRow($row) === $periode)
+            : $allRows;
         $lecturers = User::where('role', 'dosen')
             ->orderBy('name')
             ->get()
-            ->map(function (User $lecturer) use ($periodStart, $periodEnd) {
-                $advisingStudents = TugasAkhir::query();
-                if ($periodStart && $periodEnd) {
-                    $advisingStudents->whereIn('user_id', Jadwal::select('user_id')
-                        ->whereIn('jenis', ['sempro', 'sidang'])
-                        ->whereBetween('waktu', [$periodStart, $periodEnd])
-                        ->distinct());
-                }
-                $advisingStudents = $advisingStudents->where(function ($query) use ($lecturer) {
-                    $query->where('dosen_pembimbing_1', $lecturer->id)
-                        ->orWhere('dosen_pembimbing_2', $lecturer->id);
-                });
-
+            ->map(function (User $lecturer) use ($periodRows, $periodStart, $periodEnd) {
                 return [
                     'dosen' => $lecturer,
-                    'pembimbing_1' => (clone $advisingStudents)->where('dosen_pembimbing_1', $lecturer->id)->distinct('user_id')->count('user_id'),
-                    'pembimbing_2' => (clone $advisingStudents)->where('dosen_pembimbing_2', $lecturer->id)->distinct('user_id')->count('user_id'),
+                    'pembimbing_1' => $periodRows->filter(fn (array $row) => $row['tugasAkhir']->dosen_pembimbing_1 === $lecturer->id)->pluck('tugasAkhir.user_id')->unique()->count(),
+                    'pembimbing_2' => $periodRows->filter(fn (array $row) => $row['tugasAkhir']->dosen_pembimbing_2 === $lecturer->id)->pluck('tugasAkhir.user_id')->unique()->count(),
                     'penguji_sempro' => $this->examinerCount($lecturer, 'sempro', $periodStart, $periodEnd),
                     'penguji_sidang' => $this->examinerCount($lecturer, 'sidang', $periodStart, $periodEnd),
                 ];
-            });
+            })
+            ->filter(fn (array $row) => empty($filters['q'])
+                || str_contains(mb_strtolower($row['dosen']->name), mb_strtolower(trim($filters['q']))))
+            ->values();
 
-        return compact('lecturers', 'periods', 'periode');
+        return [
+            'lecturers' => $lecturers,
+            'periods' => $periods,
+            'periode' => $periode,
+            'q' => $filters['q'] ?? '',
+        ];
+    }
+
+    private function filterRowsBySearch(Collection $rows, string $search): Collection
+    {
+        $search = mb_strtolower(trim($search));
+        if ($search === '') {
+            return $rows;
+        }
+
+        return $rows->filter(function (array $row) use ($search) {
+            $task = $row['tugasAkhir'];
+            $student = $task->mahasiswa;
+
+            return str_contains(mb_strtolower($task->judul), $search)
+                || str_contains(mb_strtolower($student->name), $search)
+                || str_contains(mb_strtolower((string) $student->nim), $search);
+        });
     }
 
     private function examinerCount(User $lecturer, string $jenis, $periodStart, $periodEnd): int

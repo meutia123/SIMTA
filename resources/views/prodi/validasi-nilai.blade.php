@@ -12,6 +12,16 @@
             <p class="mt-1 text-sm text-gray-500">Nilai yang dikirim dosen perlu divalidasi sebelum menjadi hasil resmi mahasiswa.</p>
         </div>
 
+        <form action="{{ route('prodi.validasi-nilai') }}" method="GET" class="mt-4 flex flex-wrap gap-2">
+            @if($status !== 'semua')
+                <input type="hidden" name="status" value="{{ $status }}">
+            @endif
+            <input type="search" name="q" value="{{ $q }}" placeholder="Cari nama, NIM, judul, atau dosen"
+                   aria-label="Cari nilai"
+                   class="min-w-[260px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm">
+            <button class="rounded-lg bg-[#596329] px-4 py-2 text-sm font-semibold text-white">Cari</button>
+        </form>
+
         <nav class="mt-5 flex flex-wrap gap-2" aria-label="Filter status nilai">
             @foreach([
                 'semua' => 'Semua',
@@ -19,7 +29,7 @@
                 'tervalidasi' => 'Tervalidasi',
                 'dikembalikan' => 'Dikembalikan',
             ] as $value => $label)
-                <a href="{{ route('prodi.validasi-nilai', ['status' => $value]) }}"
+                <a href="{{ route('prodi.validasi-nilai', array_filter(['status' => $value, 'q' => $q], fn ($filter) => $filter !== null && $filter !== '')) }}"
                    @class([
                        'rounded-lg border px-4 py-2 text-sm font-semibold',
                        'border-[#841719] bg-[#841719] text-white' => $status === $value,
@@ -66,7 +76,6 @@
                             <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</td>
                             <td class="p-3">
                                 <p class="font-semibold">{{ $item->mahasiswa->name }}</p>
-                                <p class="mt-1 text-gray-500">{{ $item->tugasAkhir?->judul ?? '-' }}</p>
                             </td>
                             <td class="p-3">
                                 @if($item->dosenPenilai)
@@ -86,7 +95,11 @@
                             </td>
                             <td class="p-3">
                                 <a href="{{ route('prodi.validasi-nilai.show', $item) }}"
-                                   class="rounded bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">
+                                   @class([
+                                       'inline-flex min-w-16 justify-center rounded px-3 py-1.5 font-semibold',
+                                       'bg-blue-600 text-white hover:bg-blue-700' => $nilaiStatus === 'menunggu_validasi',
+                                       'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50' => $nilaiStatus !== 'menunggu_validasi',
+                                   ])>
                                     {{ $nilaiStatus === 'menunggu_validasi' ? 'Periksa' : 'Lihat' }}
                                 </a>
                             </td>

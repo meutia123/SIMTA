@@ -111,6 +111,9 @@ Route::middleware(['auth', 'role:prodi'])->group(function () {
     Route::get('/prodi/sempro/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'editSemproSchedule'])->name('prodi.sempro.penjadwalan');
     Route::put('/prodi/sempro/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'scheduleSempro'])->name('prodi.sempro.penjadwalan.store');
     Route::get('/prodi/sidang', [ProdiJadwalController::class, 'sidang'])->name('prodi.sidang');
+    Route::post('/prodi/sidang/{jadwal}/penguji', [ProdiJadwalController::class, 'assignSidangExaminers'])->name('prodi.sidang.penguji');
+    Route::get('/prodi/sidang/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'editSidangSchedule'])->name('prodi.sidang.penjadwalan');
+    Route::put('/prodi/sidang/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'scheduleSidang'])->name('prodi.sidang.penjadwalan.store');
     Route::get('/prodi/jadwal', [ProdiJadwalController::class, 'index'])->name('prodi.jadwal');
     Route::post('/prodi/jadwal', [ProdiJadwalController::class, 'store'])->name('prodi.jadwal.store');
     Route::put('/prodi/jadwal/{jadwal}', [ProdiJadwalController::class, 'tetapkan'])->name('prodi.jadwal.tetapkan');

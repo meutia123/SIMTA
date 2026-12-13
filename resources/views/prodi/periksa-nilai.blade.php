@@ -53,26 +53,25 @@
             @endif
 
             @if($jadwal->status_validasi_nilai === 'menunggu_validasi')
-                <form action="{{ route('prodi.validasi-nilai.return', $jadwal) }}" method="POST" class="mt-6 space-y-3">
+                <form action="{{ route('prodi.validasi-nilai.return', $jadwal) }}" method="POST" class="mt-6">
                     @csrf
                     @method('PATCH')
                     <label class="block text-sm font-semibold">
                         Catatan untuk Dosen
-                        <textarea name="catatan_validasi_nilai" rows="3" maxlength="2000" required
+                        <textarea name="catatan_validasi_nilai" rows="3" maxlength="2000"
                                   placeholder="Wajib diisi jika nilai dikembalikan"
                                   class="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 font-normal">{{ old('catatan_validasi_nilai') }}</textarea>
                     </label>
-                    <button class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700">
-                        Kembalikan ke Dosen
-                    </button>
-                </form>
-
-                <form action="{{ route('prodi.validasi-nilai.validate', $jadwal) }}" method="POST" class="mt-3">
-                    @csrf
-                    @method('PATCH')
-                    <button class="rounded-lg bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white">
-                        Validasi Nilai
-                    </button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button formaction="{{ route('prodi.validasi-nilai.return', $jadwal) }}"
+                                class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                            Kembalikan ke Dosen
+                        </button>
+                        <button formaction="{{ route('prodi.validasi-nilai.validate', $jadwal) }}"
+                                class="rounded-lg bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f1214]">
+                            Validasi Nilai
+                        </button>
+                    </div>
                 </form>
             @elseif($jadwal->status_validasi_nilai === 'tervalidasi' || $jadwal->nilaiTervalidasi())
                 <p class="mt-5 rounded-lg bg-green-50 p-3 text-sm text-green-800">
@@ -104,7 +103,23 @@
                             @endif
                         </dd>
                     </div>
-                    <div class="flex justify-between gap-3 py-2"><dt>Status</dt><dd class="text-right font-medium">{{ str_replace('_', ' ', ucfirst($jadwal->status_validasi_nilai ?? 'tervalidasi')) }}</dd></div>
+                    @php
+                        $statusValidasi = $jadwal->status_validasi_nilai ?? 'tervalidasi';
+                        $statusLabel = [
+                            'menunggu_validasi' => 'Menunggu Validasi',
+                            'tervalidasi' => 'Tervalidasi',
+                            'dikembalikan' => 'Dikembalikan',
+                        ][$statusValidasi] ?? 'Belum Diketahui';
+                        $statusClass = [
+                            'menunggu_validasi' => 'bg-amber-100 text-amber-800',
+                            'tervalidasi' => 'bg-green-100 text-green-700',
+                            'dikembalikan' => 'bg-red-100 text-red-700',
+                        ][$statusValidasi] ?? 'bg-gray-100 text-gray-700';
+                    @endphp
+                    <div class="flex justify-between gap-3 py-2">
+                        <dt>Status</dt>
+                        <dd class="text-right"><span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusClass }}">{{ $statusLabel }}</span></dd>
+                    </div>
                 </dl>
             </section>
             <p class="rounded-lg bg-gray-100 p-4 text-xs text-gray-600">

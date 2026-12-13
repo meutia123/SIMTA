@@ -26,12 +26,27 @@
     </section>
 
     <section class="rounded-xl border border-gray-200 bg-white p-5">
-        <h2 class="font-bold">Calon Dosen yang Diusulkan</h2>
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+                <h2 class="font-bold">Daftar Calon Dosen</h2>
+                <p class="mt-1 text-xs text-gray-500">Pilih hanya dari tiga calon yang diusulkan mahasiswa. Angka menunjukkan jumlah mahasiswa yang sedang dibimbing.</p>
+            </div>
+            <span id="advisor-selection-message" class="text-xs text-[#596329]" aria-live="polite"></span>
+        </div>
         <div class="mt-3 grid gap-3 sm:grid-cols-3">
             @forelse($rekomendasi as $item)
                 <div class="rounded-lg border border-gray-200 p-3">
                     <p class="text-xs text-gray-500">Rekomendasi {{ $loop->iteration }}</p>
                     <p class="mt-1 font-semibold">{{ $item->name }}</p>
+                    <p class="mt-1 text-xs text-gray-500">{{ $advisorWorkloads[$item->id] ?? 0 }} mahasiswa dibimbing</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        @foreach([1, 2] as $number)
+                            <button type="button" data-assign-advisor="{{ $item->id }}" data-target="dosen_pembimbing_{{ $number }}"
+                                    class="rounded border border-[#596329] px-2.5 py-1 text-xs font-semibold text-[#596329] hover:bg-green-50">
+                                Pilih Pembimbing {{ $number }}
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
             @empty
                 <p class="text-sm text-gray-500">Belum ada akun dosen yang tersedia.</p>
@@ -48,7 +63,7 @@
             @foreach([1, 2] as $number)
                 <label class="text-sm font-semibold">
                     Dosen Pembimbing {{ $number }}
-                    <select name="dosen_pembimbing_{{ $number }}" required class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal">
+                    <select id="dosen_pembimbing_{{ $number }}" name="dosen_pembimbing_{{ $number }}" required class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal">
                         <option value="">Pilih dosen</option>
                         @foreach($dosen as $pengajar)
                             <option value="{{ $pengajar->id }}" {{ old('dosen_pembimbing_'.$number, $tugasAkhir->{'dosen_pembimbing_'.$number} ?? $tugasAkhir->{'calon_dosen_'.$number}) == $pengajar->id ? 'selected' : '' }}>
@@ -67,3 +82,20 @@
     </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('[data-assign-advisor]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const select = document.getElementById(button.dataset.target);
+            const message = document.getElementById('advisor-selection-message');
+
+            if (select) {
+                select.value = button.dataset.assignAdvisor;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                message.textContent = `${select.options[select.selectedIndex].text} dipilih sebagai ${select.labels[0].textContent.trim()}.`;
+            }
+        });
+    });
+</script>
+@endpush

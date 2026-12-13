@@ -45,7 +45,27 @@ class GradeValidationWorkflowTest extends TestCase
             ->assertRedirect(route('dosen.jadwal'));
 
         $this->actingAs($prodi)
-            ->patch(route('prodi.validasi-nilai.return', $jadwal), [])
+            ->get(route('prodi.validasi-nilai', ['status' => 'menunggu_validasi']))
+            ->assertOk()
+            ->assertSee('Menunggu Validasi')
+            ->assertSee('Periksa')
+            ->assertSee($student->name);
+
+        $this->get(route('prodi.validasi-nilai', [
+            'status' => 'menunggu_validasi',
+            'q' => 'tidak ada mahasiswa',
+        ]))
+            ->assertOk()
+            ->assertDontSee($student->name)
+            ->assertSee('Belum ada nilai pada status ini.');
+
+        $this->get(route('prodi.validasi-nilai.show', $jadwal))
+            ->assertOk()
+            ->assertSee('Kembalikan ke Dosen')
+            ->assertSee('Validasi Nilai')
+            ->assertSee('Wajib diisi jika nilai dikembalikan');
+
+        $this->patch(route('prodi.validasi-nilai.return', $jadwal), [])
             ->assertSessionHasErrors('catatan_validasi_nilai');
 
         $this->patch(route('prodi.validasi-nilai.return', $jadwal), [
@@ -75,8 +95,17 @@ class GradeValidationWorkflowTest extends TestCase
         $this->assertNull($jadwal->fresh()->catatan_validasi_nilai);
 
         $this->actingAs($prodi)
-            ->patch(route('prodi.validasi-nilai.validate', $jadwal))
+            ->get(route('prodi.validasi-nilai', ['status' => 'menunggu_validasi']))
+            ->assertOk()
+            ->assertSee('Periksa');
+
+        $this->patch(route('prodi.validasi-nilai.validate', $jadwal))
             ->assertRedirect(route('prodi.validasi-nilai.show', $jadwal));
+
+        $this->get(route('prodi.validasi-nilai'))
+            ->assertOk()
+            ->assertSee('Tervalidasi')
+            ->assertSee('Lihat');
 
         $this->actingAs($evaluator)
             ->get(route('dosen.nilai', $jadwal))
@@ -126,4 +155,5 @@ class GradeValidationWorkflowTest extends TestCase
             ->assertSee('Mahasiswa Sempro')
             ->assertSee('50%');
     }
+
 }

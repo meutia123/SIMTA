@@ -289,6 +289,74 @@ class MahasiswaFeaturesTest extends TestCase
         $this->actingAs($prodi)->get(route('prodi.jadwal'))->assertOk();
     }
 
+    public function test_prodi_can_assign_sidang_examiners_then_schedule_or_reschedule(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa']);
+        $prodi = User::factory()->create(['role' => 'prodi']);
+        $examiner = User::factory()->create(['role' => 'dosen', 'name' => 'Penguji Sidang']);
+        $task = TugasAkhir::create([
+            'user_id' => $student->id,
+            'judul' => 'Sistem Informasi Persediaan',
+            'status' => 'Disetujui',
+            'dosen_pembimbing_1' => User::factory()->create(['role' => 'dosen'])->id,
+            'dosen_pembimbing_2' => User::factory()->create(['role' => 'dosen'])->id,
+        ]);
+        $sidang = Jadwal::create([
+            'user_id' => $student->id,
+            'tugas_akhir_id' => $task->id,
+            'jenis' => 'sidang',
+            'status' => 'menunggu',
+        ]);
+
+        $this->actingAs($prodi)
+            ->get(route('prodi.sidang'))
+            ->assertOk()
+            ->assertSee('Kelola Sidang')
+            ->assertSee('Tetapkan Dosen Penguji');
+        $this->get(route('prodi.sidang.penjadwalan', $sidang))
+            ->assertRedirect(route('prodi.sidang'))
+            ->assertSessionHasErrors();
+
+        $this->post(route('prodi.sidang.penguji', $sidang), [
+            'dosen_penguji_ids' => [$examiner->id],
+        ])->assertRedirect(route('prodi.sidang.penjadwalan', $sidang));
+
+        $this->get(route('prodi.sidang.penjadwalan', $sidang))
+            ->assertOk()
+            ->assertSee('Penguji Sidang')
+            ->assertSee('Tanggal dan waktu Sidang/Komprehensif');
+
+        $this->put(route('prodi.sidang.penjadwalan.store', $sidang), [
+            'waktu' => now()->addDay()->format('Y-m-d\TH:i'),
+            'lokasi' => 'Ruang Sidang 2',
+        ])->assertRedirect(route('prodi.sidang'));
+
+        $this->assertDatabaseHas('jadwals', [
+            'id' => $sidang->id,
+            'status' => 'terjadwal',
+            'lokasi' => 'Ruang Sidang 2',
+            'dosen_penguji' => $examiner->name,
+        ]);
+        $this->assertSame(1, $student->notifications()->count());
+        $this->assertSame(1, $examiner->notifications()->count());
+
+        $this->get(route('prodi.sidang'))
+            ->assertOk()
+            ->assertSee('Ubah Jadwal');
+
+        $this->get(route('prodi.sidang.penjadwalan', $sidang))
+            ->assertOk();
+        $this->put(route('prodi.sidang.penjadwalan.store', $sidang), [
+            'waktu' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'lokasi' => 'Ruang Sidang 3',
+        ])->assertRedirect(route('prodi.sidang'));
+        $this->assertDatabaseHas('jadwals', [
+            'id' => $sidang->id,
+            'status' => 'terjadwal',
+            'lokasi' => 'Ruang Sidang 3',
+        ]);
+    }
+
     public function test_prodi_can_review_a_title_and_assign_advisors(): void
     {
         $student = User::factory()->create(['role' => 'mahasiswa']);
