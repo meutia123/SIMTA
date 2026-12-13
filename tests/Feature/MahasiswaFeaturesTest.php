@@ -45,6 +45,7 @@ class MahasiswaFeaturesTest extends TestCase
             'calon_dosen_3' => $advisorThree->id,
             'status' => 'Menunggu',
         ]);
+        $this->assertDatabaseCount('documents', 0);
     }
 
     public function test_student_can_login_using_nim_and_logout(): void
@@ -187,13 +188,15 @@ class MahasiswaFeaturesTest extends TestCase
 
     public function test_student_can_request_a_seminar_and_the_program_can_set_its_schedule(): void
     {
+        Storage::fake('public');
         $student = User::factory()->create(['role' => 'mahasiswa']);
+        $tu = User::factory()->create(['role' => 'tu']);
         $prodi = User::factory()->create(['role' => 'prodi']);
         $advisorOne = User::factory()->create(['role' => 'dosen']);
         $advisorTwo = User::factory()->create(['role' => 'dosen']);
         $tugasAkhir = TugasAkhir::create([
             'user_id' => $student->id,
-            'judul' => 'Sistem Informasi',
+            'judul' => 'JudulUjianBelumLolosValidasi',
             'topik' => 'Rekayasa Perangkat Lunak',
             'status' => 'Disetujui',
             'dosen_pembimbing_1' => $advisorOne->id,
@@ -201,26 +204,70 @@ class MahasiswaFeaturesTest extends TestCase
         ]);
 
         $this->actingAs($student)
-            ->post(route('tugas-akhir.daftar-sempro.store'))
+            ->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
             ->assertRedirect(route('tugas-akhir.daftar-sempro'));
+        $jadwal = Jadwal::where('user_id', $student->id)->firstOrFail();
+        $this->assertSame('menunggu_validasi_tu', $jadwal->status);
+
+        $this->actingAs($prodi)
+            ->get(route('prodi.sempro'))
+            ->assertOk()
+            ->assertDontSee($tugasAkhir->judul);
+        $this->put(route('prodi.jadwal.tetapkan', $jadwal), [
+            'waktu' => now()->addDay()->format('Y-m-d\TH:i'),
+            'lokasi' => 'Ruang Seminar 1',
+            'dosen_penguji' => 'Tim Penguji',
+        ])->assertSessionHasErrors();
+
+        $this->actingAs($tu)
+            ->get(route('tu.validasi-berkas', ['jenis' => 'sempro']))
+            ->assertOk()
+            ->assertSee($tugasAkhir->judul)
+            ->assertSee('Kartu Bimbingan');
+        foreach ($jadwal->documents as $document) {
+            $this->put(route('tu.validasi-berkas.update', $document), [
+                'status' => 'diverifikasi',
+            ])->assertRedirect();
+        }
+        $this->assertSame('menunggu', $jadwal->fresh()->status);
+
+        $this->actingAs($prodi)
+            ->get(route('prodi.sempro'))
+            ->assertOk()
+            ->assertSee($tugasAkhir->judul);
+
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
-            ->assertSee('Menunggu');
+            ->assertSee('Menunggu Prodi');
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sidang'))
             ->assertOk()
             ->assertSee('Sempro terbaru harus selesai dan dinyatakan Lulus');
-        $jadwal = Jadwal::where('user_id', $student->id)->firstOrFail();
-        $this->assertSame('menunggu', $jadwal->status);
+        $this->actingAs($prodi)
+            ->get(route('prodi.sempro.penjadwalan', $jadwal))
+            ->assertRedirect(route('prodi.sempro'))
+            ->assertSessionHasErrors();
+
+        $examiner = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Penguji Sempro']);
+        $this->actingAs($prodi)
+            ->post(route('prodi.sempro.penguji', $jadwal), [
+                'dosen_penguji_ids' => [$examiner->id],
+            ])
+            ->assertRedirect(route('prodi.sempro.penjadwalan', $jadwal));
 
         $this->actingAs($prodi)
-            ->put(route('prodi.jadwal.tetapkan', $jadwal), [
+            ->get(route('prodi.sempro.penjadwalan', $jadwal))
+            ->assertOk()
+            ->assertSee($student->name)
+            ->assertSee($examiner->name);
+
+        $this->actingAs($prodi)
+            ->put(route('prodi.sempro.penjadwalan.store', $jadwal), [
                 'waktu' => now()->addDay()->format('Y-m-d\TH:i'),
                 'lokasi' => 'Ruang Seminar 1',
-                'dosen_penguji' => 'Tim Penguji',
             ])
-            ->assertRedirect(route('prodi.jadwal'));
+            ->assertRedirect(route('prodi.sempro'));
 
         $this->assertDatabaseHas('jadwals', [
             'id' => $jadwal->id,
@@ -228,12 +275,17 @@ class MahasiswaFeaturesTest extends TestCase
             'status' => 'terjadwal',
             'lokasi' => 'Ruang Seminar 1',
         ]);
-        $this->assertSame(1, $student->notifications()->count());
+        $this->assertSame(7, $student->notifications()->count());
         $this->actingAs($student)
             ->get(route('jadwal'))
             ->assertOk()
             ->assertSee('Ruang Seminar 1')
-            ->assertSee('Tim Penguji');
+            ->assertSee($examiner->name);
+        $this->actingAs($examiner)
+            ->get(route('dosen.jadwal'))
+            ->assertOk()
+            ->assertSee($student->name)
+            ->assertSee('Ruang Seminar 1');
         $this->actingAs($prodi)->get(route('prodi.jadwal'))->assertOk();
     }
 
@@ -243,10 +295,14 @@ class MahasiswaFeaturesTest extends TestCase
         $prodi = User::factory()->create(['role' => 'prodi']);
         $advisorOne = User::factory()->create(['role' => 'dosen']);
         $advisorTwo = User::factory()->create(['role' => 'dosen']);
+        $advisorThree = User::factory()->create(['role' => 'dosen']);
         $tugasAkhir = TugasAkhir::create([
             'user_id' => $student->id,
             'judul' => 'Sistem Informasi',
             'topik' => 'Rekayasa Perangkat Lunak',
+            'calon_dosen_1' => $advisorOne->id,
+            'calon_dosen_2' => $advisorTwo->id,
+            'calon_dosen_3' => $advisorThree->id,
             'status' => 'Menunggu',
         ]);
 
@@ -344,12 +400,26 @@ class MahasiswaFeaturesTest extends TestCase
         $prodi = User::factory()->create(['role' => 'prodi']);
         $advisorOne = User::factory()->create(['role' => 'dosen']);
         $advisorTwo = User::factory()->create(['role' => 'dosen']);
+        $advisorThree = User::factory()->create(['role' => 'dosen']);
+        $otherAdvisor = User::factory()->create(['role' => 'dosen']);
         $application = TugasAkhir::create([
             'user_id' => $student->id,
             'judul' => 'Analisis Data Akademik',
             'topik' => 'Data Mining',
+            'calon_dosen_1' => $advisorOne->id,
+            'calon_dosen_2' => $advisorTwo->id,
+            'calon_dosen_3' => $advisorThree->id,
             'status' => 'Menunggu',
         ]);
+
+        $this->actingAs($prodi)
+            ->put(route('prodi.pengajuan-tugas-akhir.update', $application), [
+                'status' => 'Disetujui',
+                'dosen_pembimbing_1' => $advisorOne->id,
+                'dosen_pembimbing_2' => $otherAdvisor->id,
+            ])
+            ->assertSessionHasErrors(['dosen_pembimbing_2']);
+        $this->assertSame('Menunggu', $application->fresh()->status);
 
         $this->actingAs($prodi)
             ->put(route('prodi.pengajuan-tugas-akhir.update', $application), [
@@ -362,12 +432,29 @@ class MahasiswaFeaturesTest extends TestCase
             'status' => 'Disetujui',
             'dosen_pembimbing_1' => null,
             'dosen_pembimbing_2' => null,
+            'sk_pembimbing_diminta_at' => null,
         ]);
+
+        $tu = User::factory()->create(['role' => 'tu']);
+        $this->actingAs($tu)
+            ->get(route('tu.administrasi-dokumen', ['jenis' => 'pembimbing', 'status' => 'perlu']))
+            ->assertOk()
+            ->assertDontSee($application->judul);
+        $this->get(route('tu.proses-sk', ['jenis' => 'pembimbing', 'id' => $application->id]))
+            ->assertNotFound();
 
         $this->actingAs($prodi)
             ->get(route('prodi.pengajuan-tugas-akhir.pembimbing', $application))
             ->assertOk()
-            ->assertSee('Penetapan Pembimbing');
+            ->assertSee('Penetapan Pembimbing')
+            ->assertSee($advisorOne->name)
+            ->assertSee($advisorTwo->name)
+            ->assertDontSee($otherAdvisor->name);
+
+        $this->put(route('prodi.pengajuan-tugas-akhir.pembimbing.update', $application), [
+            'dosen_pembimbing_1' => $advisorOne->id,
+            'dosen_pembimbing_2' => $otherAdvisor->id,
+        ])->assertSessionHasErrors(['dosen_pembimbing_2']);
 
         $this->actingAs($prodi)
             ->put(route('prodi.pengajuan-tugas-akhir.pembimbing.update', $application), [
@@ -381,6 +468,13 @@ class MahasiswaFeaturesTest extends TestCase
             'dosen_pembimbing_1' => $advisorOne->id,
             'dosen_pembimbing_2' => $advisorTwo->id,
         ]);
+        $this->assertNotNull($application->fresh()->sk_pembimbing_diminta_at);
+
+        $this->actingAs($tu)
+            ->get(route('tu.administrasi-dokumen', ['jenis' => 'pembimbing', 'status' => 'perlu']))
+            ->assertOk()
+            ->assertSee($student->name)
+            ->assertSee(route('tu.proses-sk', ['jenis' => 'pembimbing', 'id' => $application->id]));
     }
 
     public function test_dosen_submits_sempro_score_and_student_sees_it_after_prodi_validation(): void
@@ -487,6 +581,7 @@ class MahasiswaFeaturesTest extends TestCase
 
     public function test_final_exam_registration_requires_a_passed_sempro(): void
     {
+        Storage::fake('public');
         $student = User::factory()->create(['role' => 'mahasiswa']);
         $prodi = User::factory()->create(['role' => 'prodi']);
         $advisorOne = User::factory()->create(['role' => 'dosen']);
@@ -549,17 +644,18 @@ class MahasiswaFeaturesTest extends TestCase
             ->patch(route('prodi.validasi-nilai.validate', $sempro));
 
         $this->actingAs($student)
-            ->post(route('tugas-akhir.daftar-sidang.store'))
+            ->post(route('tugas-akhir.daftar-sidang.store'), $this->examDocumentUploads())
             ->assertRedirect(route('tugas-akhir.daftar-sidang'));
         $this->assertDatabaseHas('jadwals', [
             'user_id' => $student->id,
             'jenis' => 'sidang',
-            'status' => 'menunggu',
+            'status' => 'menunggu_validasi_tu',
         ]);
     }
 
     public function test_student_can_register_for_sempro_again_after_a_manual_result_of_mengulang(): void
     {
+        Storage::fake('public');
         $student = User::factory()->create(['role' => 'mahasiswa']);
         $advisorOne = User::factory()->create(['role' => 'dosen']);
         $advisorTwo = User::factory()->create(['role' => 'dosen']);
@@ -571,7 +667,7 @@ class MahasiswaFeaturesTest extends TestCase
             'dosen_pembimbing_1' => $advisorOne->id,
             'dosen_pembimbing_2' => $advisorTwo->id,
         ]);
-        Jadwal::create([
+        $failedSempro = Jadwal::create([
             'user_id' => $student->id,
             'tugas_akhir_id' => $application->id,
             'jenis' => 'sempro',
@@ -584,16 +680,129 @@ class MahasiswaFeaturesTest extends TestCase
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
-            ->assertSee('Daftar Ulang Sempro');
+            ->assertSee('minta persetujuan salah satu dosen pembimbing')
+            ->assertDontSee('Daftar Ulang Sempro');
 
-        $this->post(route('tugas-akhir.daftar-sempro.store'))
+        $this->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
+            ->assertSessionHasErrors();
+
+        $otherLecturer = User::factory()->create(['role' => 'dosen']);
+        $this->actingAs($otherLecturer)
+            ->patch(route('dosen.sempro.persetujuan-ulang', $failedSempro))
+            ->assertForbidden();
+
+        $this->actingAs($advisorOne)
+            ->patch(route('dosen.sempro.persetujuan-ulang', $failedSempro))
+            ->assertRedirect(route('dosen.mahasiswa.show', $application));
+        $this->assertDatabaseHas('jadwals', [
+            'id' => $failedSempro->id,
+            'sempro_repeat_approved_by' => $advisorOne->id,
+        ]);
+        $this->assertNotNull($failedSempro->fresh()->sempro_repeat_approved_at);
+
+        $this->actingAs($student)
+            ->get(route('tugas-akhir.daftar-sempro'))
+            ->assertOk()
+            ->assertSee('Daftar Ulang Sempro');
+        $this->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
             ->assertRedirect(route('tugas-akhir.daftar-sempro'));
 
         $this->assertDatabaseCount('jadwals', 2);
         $this->assertDatabaseHas('jadwals', [
             'user_id' => $student->id,
             'jenis' => 'sempro',
-            'status' => 'menunggu',
+            'status' => 'menunggu_validasi_tu',
+        ]);
+    }
+
+    public function test_exam_documents_must_pass_tu_validation_before_prodi_can_schedule(): void
+    {
+        Storage::fake('public');
+        $student = User::factory()->create(['role' => 'mahasiswa']);
+        $tu = User::factory()->create(['role' => 'tu']);
+        $prodi = User::factory()->create(['role' => 'prodi']);
+        $advisorOne = User::factory()->create(['role' => 'dosen']);
+        $advisorTwo = User::factory()->create(['role' => 'dosen']);
+        $task = TugasAkhir::create([
+            'user_id' => $student->id,
+            'judul' => 'Sistem Informasi Pengelolaan Arsip',
+            'topik' => 'Sistem Informasi',
+            'status' => 'Disetujui',
+            'dosen_pembimbing_1' => $advisorOne->id,
+            'dosen_pembimbing_2' => $advisorTwo->id,
+        ]);
+
+        $this->actingAs($student)
+            ->post(route('tugas-akhir.daftar-sempro.store'))
+            ->assertSessionHasErrors();
+        $this->assertDatabaseCount('jadwals', 0);
+
+        $this->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
+            ->assertRedirect(route('tugas-akhir.daftar-sempro'));
+        $schedule = Jadwal::where('user_id', $student->id)->firstOrFail();
+        $this->assertSame('menunggu_validasi_tu', $schedule->status);
+        $this->assertSame(5, $schedule->documents()->count());
+
+        $this->actingAs($prodi)
+            ->get(route('prodi.sempro'))
+            ->assertOk()
+            ->assertDontSee($task->judul);
+        $this->put(route('prodi.jadwal.tetapkan', $schedule), [
+            'waktu' => now()->addDay()->format('Y-m-d\TH:i'),
+            'lokasi' => 'Ruang Seminar 1',
+            'dosen_penguji' => 'Tim Penguji',
+        ])->assertSessionHasErrors();
+
+        $this->actingAs($tu)
+            ->get(route('tu.validasi-berkas', ['jenis' => 'sempro']))
+            ->assertOk()
+            ->assertSee($task->judul)
+            ->assertSee('Kartu Bimbingan');
+        foreach ($schedule->documents as $document) {
+            $rejected = $document->nama_dokumen === 'Proposal Skripsi';
+            $this->put(route('tu.validasi-berkas.update', $document), [
+                'status' => $rejected ? 'ditolak' : 'diverifikasi',
+                'catatan' => $rejected ? 'Mohon lengkapi halaman persetujuan.' : null,
+            ])->assertRedirect();
+        }
+
+        $this->assertSame('perlu_perbaikan_berkas', $schedule->fresh()->status);
+        $this->actingAs($student)
+            ->get(route('tugas-akhir.daftar-sempro'))
+            ->assertOk()
+            ->assertSee('Perlu Perbaikan Berkas')
+            ->assertSee('Mohon lengkapi halaman persetujuan.');
+
+        $this->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
+            ->assertRedirect(route('tugas-akhir.daftar-sempro'));
+        $this->assertSame($schedule->id, Jadwal::where('user_id', $student->id)->firstOrFail()->id);
+        $this->assertSame(5, $schedule->fresh()->documents()->count());
+        $this->assertSame('menunggu_validasi_tu', $schedule->fresh()->status);
+
+        $this->actingAs($tu);
+        foreach ($schedule->fresh()->documents as $document) {
+            $this->put(route('tu.validasi-berkas.update', $document), [
+                'status' => 'diverifikasi',
+            ])->assertRedirect();
+        }
+        $this->assertSame('menunggu', $schedule->fresh()->status);
+
+        $this->actingAs($prodi)
+            ->get(route('prodi.sempro'))
+            ->assertOk()
+            ->assertSee($task->judul);
+        $examiner = User::factory()->create(['role' => 'dosen']);
+        $this->post(route('prodi.sempro.penguji', $schedule), [
+            'dosen_penguji_ids' => [$examiner->id],
+        ])->assertRedirect(route('prodi.sempro.penjadwalan', $schedule));
+        $this->put(route('prodi.sempro.penjadwalan.store', $schedule), [
+            'waktu' => now()->addDay()->format('Y-m-d\TH:i'),
+            'lokasi' => 'Ruang Seminar 1',
+        ])->assertRedirect(route('prodi.sempro'));
+
+        $this->assertDatabaseHas('jadwals', [
+            'id' => $schedule->id,
+            'status' => 'terjadwal',
         ]);
     }
 
@@ -756,4 +965,19 @@ class MahasiswaFeaturesTest extends TestCase
 
         $this->assertTrue(Hash::check('Reset-pass-456', $student->fresh()->password));
     }
+
+    private function examDocumentUploads(): array
+    {
+        $uploads = [];
+        foreach (Jadwal::REQUIRED_EXAM_DOCUMENTS as $key => $document) {
+            $uploads[$key] = UploadedFile::fake()->create(
+                str_replace(' ', '-', strtolower($document['nama'])) . '.pdf',
+                10,
+                'application/pdf'
+            );
+        }
+
+        return ['dokumen' => $uploads];
+    }
+
 }

@@ -24,9 +24,9 @@
                    class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tu.dashboard') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
                     🏠 Dashboard
                 </a>
-                <a href="{{ route('tu.administrasi-sk') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tu.administrasi-sk', 'tu.proses-sk*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    ▤ Administrasi SK
+                <a href="{{ route('tu.administrasi-dokumen') }}"
+                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tu.administrasi-dokumen*', 'tu.administrasi-sk', 'tu.proses-sk*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
+                    ▤ Administrasi Dokumen
                 </a>
                 <a href="{{ route('tu.dokumen') }}"
                    class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tu.dokumen*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
@@ -79,13 +79,13 @@
                     </p>
                 </div>
                 <div class="flex items-center gap-4">
-                    <form action="{{ request()->routeIs('tu.dokumen*') ? route('tu.dokumen') : route('tu.administrasi-sk') }}" method="GET" role="search">
+                    <form action="{{ request()->routeIs('tu.dokumen*') ? route('tu.dokumen') : route('tu.administrasi-dokumen') }}" method="GET" role="search">
                         <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari..."
                                aria-label="Cari mahasiswa atau SK"
                                class="hidden md:block bg-[#4b5420] text-white placeholder-gray-200 rounded px-4 py-2 text-xs w-48">
                     </form>
-                    <a href="{{ route('tu.administrasi-sk', ['status' => 'perlu']) }}"
-                       class="text-sm" aria-label="Lihat SK yang perlu diproses">🔔</a>
+                    <a href="{{ route('tu.administrasi-dokumen', ['status' => 'perlu']) }}"
+                       class="text-sm" aria-label="Lihat dokumen yang perlu diproses">🔔</a>
                     <a href="{{ route('tu.profil') }}"
                        class="w-6 h-6 rounded-full bg-[#a34a4b] flex items-center justify-center text-xs text-white overflow-hidden"
                        aria-label="Profil {{ Auth::user()->name }}">

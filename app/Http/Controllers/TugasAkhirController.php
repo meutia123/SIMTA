@@ -2,21 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Jadwal;
+use App\Models\Document;
 use App\Models\TugasAkhir;
 use App\Models\User;
-use App\Models\Document;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Throwable;
 
 class TugasAkhirController extends Controller
 {
     public function index()
     {
         $tugasAkhir = TugasAkhir::where('user_id', Auth::id())
-            ->with(['calonDosen1', 'calonDosen2', 'dosenPembimbing1', 'dosenPembimbing2', 'jadwals'])
+            ->with(['calonDosen1', 'calonDosen2', 'dosenPembimbing1', 'dosenPembimbing2', 'jadwals', 'documents'])
             ->latest()
             ->first();
 
@@ -71,9 +73,8 @@ class TugasAkhirController extends Controller
         if ($existing) {
             $existing->update($data);
 
-            return redirect()
-                ->route('tugas-akhir')
-                ->with('success', 'Perbaikan pengajuan berhasil dikirim ulang.');
+            return redirect()->route('tugas-akhir')
+                ->with('success', 'Perbaikan judul berhasil dikirim ulang ke Prodi.');
         }
 
         TugasAkhir::create([
@@ -81,9 +82,8 @@ class TugasAkhirController extends Controller
             'user_id' => Auth::id(),
         ]);
 
-        return redirect()
-            ->route('tugas-akhir')
-            ->with('success', 'Pengajuan judul berhasil dikirim.');
+        return redirect()->route('tugas-akhir')
+            ->with('success', 'Pengajuan judul berhasil dikirim ke Prodi.');
     }
 
     public function ajukanJudul()
@@ -106,13 +106,23 @@ class TugasAkhirController extends Controller
 
         $sempro = Jadwal::where('user_id', Auth::id())
             ->where('jenis', 'sempro')
-            ->with('tugasAkhir')
+            ->with(['tugasAkhir', 'documents'])
             ->latest()
             ->get();
         $latestSempro = $sempro->first();
         $adaPendaftaranAktif = $latestSempro && $this->examStillActive($latestSempro);
+        $awaitingRepeatApproval = $latestSempro
+            && $latestSempro->status === 'selesai'
+            && $latestSempro->nilaiTervalidasi()
+            && $latestSempro->hasil === 'Mengulang'
+            && !$latestSempro->sempro_repeat_approved_at;
 
-        return view('mahasiswa.daftar-sempro', compact('tugasAkhir', 'sempro', 'adaPendaftaranAktif'));
+        return view('mahasiswa.daftar-sempro', compact(
+            'tugasAkhir',
+            'sempro',
+            'adaPendaftaranAktif',
+            'awaitingRepeatApproval'
+        ));
     }
 
     public function daftarSidang()
@@ -124,7 +134,7 @@ class TugasAkhirController extends Controller
 
         $sidang = Jadwal::where('user_id', Auth::id())
             ->where('jenis', 'sidang')
-            ->with('tugasAkhir')
+            ->with(['tugasAkhir', 'documents'])
             ->latest()
             ->get();
         $sempro = Jadwal::where('user_id', Auth::id())
@@ -153,17 +163,17 @@ class TugasAkhirController extends Controller
         return view('mahasiswa.pages.jadwal', compact('jadwal'));
     }
 
-    public function ajukanSempro()
+    public function ajukanSempro(Request $request)
     {
-        return $this->ajukanSeminar('sempro');
+        return $this->ajukanSeminar($request, 'sempro');
     }
 
-    public function ajukanSidang()
+    public function ajukanSidang(Request $request)
     {
-        return $this->ajukanSeminar('sidang');
+        return $this->ajukanSeminar($request, 'sidang');
     }
 
-    private function ajukanSeminar(string $jenis)
+    private function ajukanSeminar(Request $request, string $jenis)
     {
         $tugasAkhir = TugasAkhir::where('user_id', Auth::id())->latest()->first();
         $route = $jenis === 'sempro' ? 'tugas-akhir.daftar-sempro' : 'tugas-akhir.daftar-sidang';
@@ -205,24 +215,102 @@ class TugasAkhirController extends Controller
             && $latestExam->status === 'selesai'
             && $latestExam->nilaiTervalidasi()
             && $latestExam->hasil === 'Mengulang';
+        $canResubmit = $latestExam?->status === 'perlu_perbaikan_berkas';
 
-        if ($latestExam && $latestExam->status !== 'ditolak' && !$canRepeat) {
+        if ($jenis === 'sempro' && $canRepeat && !$latestExam->sempro_repeat_approved_at) {
+            return redirect()->route($route)->withErrors(
+                'Minta persetujuan salah satu dosen pembimbing sebelum mendaftar ulang Sempro.'
+            );
+        }
+
+        if ($latestExam && $latestExam->status !== 'ditolak' && !$canRepeat && !$canResubmit) {
             return redirect()->route($route)->withErrors('Pendaftaran aktif atau hasil Lulus untuk tahap ini sudah tercatat.');
         }
 
-        Jadwal::create([
-            'user_id' => Auth::id(),
-            'tugas_akhir_id' => $tugasAkhir->id,
-            'jenis' => $jenis,
-            'status' => 'menunggu',
-        ]);
+        $rules = [];
+        $messages = [];
+        foreach (Jadwal::REQUIRED_EXAM_DOCUMENTS as $key => $document) {
+            $field = 'dokumen.' . $key;
+            $rules[$field] = 'required|file|mimes:pdf,doc,docx|max:10240';
+            $messages[$field . '.required'] = 'Unggah ' . $document['nama'] . ' untuk mendaftar ' . ucfirst($jenis) . '.';
+            $messages[$field . '.mimes'] = $document['nama'] . ' harus berformat PDF, DOC, atau DOCX.';
+            $messages[$field . '.max'] = 'Ukuran ' . $document['nama'] . ' maksimal 10 MB.';
+        }
+        $request->validate($rules, $messages);
 
-        return redirect()->route($route)->with('success', 'Pendaftaran berhasil dikirim ke Prodi.');
+        $studentId = Auth::id();
+        $storedPaths = [];
+        $oldPaths = [];
+
+        try {
+            $schedule = DB::transaction(function () use ($request, $latestExam, $canResubmit, $tugasAkhir, $jenis, $studentId, &$storedPaths, &$oldPaths) {
+                $schedule = $canResubmit
+                    ? $latestExam
+                    : Jadwal::create([
+                        'user_id' => $studentId,
+                        'tugas_akhir_id' => $tugasAkhir->id,
+                        'jenis' => $jenis,
+                        'status' => 'menunggu_validasi_tu',
+                    ]);
+
+                $oldDocuments = $schedule->documents()->get();
+                $oldPaths = $oldDocuments->pluck('file_path')->all();
+                $oldDocuments->each->delete();
+
+                foreach (Jadwal::REQUIRED_EXAM_DOCUMENTS as $key => $document) {
+                    $file = $request->file('dokumen.' . $key);
+                    $originalFileName = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+                    $filePath = $file->storeAs(
+                        'documents/' . $studentId,
+                        Str::uuid() . '_' . $originalFileName,
+                        'public'
+                    );
+
+                    if ($filePath === false) {
+                        throw new \RuntimeException('Dokumen ' . $document['nama'] . ' gagal disimpan.');
+                    }
+
+                    $storedPaths[] = $filePath;
+                    $schedule->documents()->create([
+                        'user_id' => $studentId,
+                        'uploaded_by' => $studentId,
+                        'tugas_akhir_id' => $tugasAkhir->id,
+                        'nama_dokumen' => $document['nama'],
+                        'jenis_dokumen' => $document['jenis'],
+                        'file_path' => $filePath,
+                        'file_name' => $originalFileName,
+                        'file_size' => $file->getSize(),
+                        'mime_type' => $file->getMimeType(),
+                        'status' => 'diupload',
+                    ]);
+                }
+
+                $schedule->update([
+                    'status' => 'menunggu_validasi_tu',
+                    'catatan' => null,
+                    'waktu' => null,
+                    'lokasi' => null,
+                    'dosen_penguji' => null,
+                ]);
+
+                return $schedule;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('public')->delete($storedPaths);
+            throw $exception;
+        }
+
+        Storage::disk('public')->delete($oldPaths);
+
+        return redirect()->route($route)->with(
+            'success',
+            'Pendaftaran dan lima dokumen persyaratan dikirim ke TU. Setelah disetujui, pendaftaran diteruskan ke Prodi.'
+        );
     }
 
     private function examStillActive(Jadwal $jadwal): bool
     {
-        if (in_array($jadwal->status, ['menunggu', 'terjadwal'], true)) {
+        if (in_array($jadwal->status, ['menunggu_validasi_tu', 'menunggu', 'terjadwal'], true)) {
             return true;
         }
 
@@ -269,9 +357,16 @@ class TugasAkhirController extends Controller
             ['nama' => 'SK Pembimbing', 'jenis' => 'Surat Keputusan', 'wajib' => true],
             ['nama' => 'Proposal Tugas Akhir', 'jenis' => 'Proposal', 'wajib' => true],
             ['nama' => 'SK Tim Penguji', 'jenis' => 'Surat Keputusan', 'wajib' => true],
-            ['nama' => 'Berita Acara', 'jenis' => 'Berita Acara', 'wajib' => true],
             ['nama' => 'Lembar Persetujuan', 'jenis' => 'Lembar Persetujuan', 'wajib' => true],
         ];
+        if ($tugasAkhir?->jadwals->contains(fn (Jadwal $jadwal) => $jadwal->jenis === 'sidang' && $jadwal->status === 'selesai')) {
+            $dokumenWajib[] = [
+                'nama' => 'Berita Acara Sidang',
+                'jenis' => 'Berita Acara',
+                'wajib' => true,
+                'dikelola_tu' => true,
+            ];
+        }
 
         return view('mahasiswa.pages.dokumen', compact('tugasAkhir', 'documents', 'dokumenWajib', 'suratKeputusan'));
     }
@@ -294,9 +389,13 @@ class TugasAkhirController extends Controller
                 'nama_dokumen' => 'Surat Keputusan diterbitkan oleh TU dan dapat diunduh setelah tersedia.',
             ])->withInput();
         }
+        if ($namaDokumen === 'Berita Acara Sidang') {
+            return back()->withErrors([
+                'nama_dokumen' => 'Berita Acara Sidang diunggah oleh TU setelah sidang selesai.',
+            ])->withInput();
+        }
 
         $tugasAkhir = TugasAkhir::where('user_id', Auth::id())->latest()->first();
-
         $file = $request->file('file');
         $originalFileName = basename(str_replace('\\', '/', $file->getClientOriginalName()));
         $fileName = Str::uuid() . '_' . $originalFileName;

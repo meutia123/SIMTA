@@ -63,10 +63,32 @@
                 Hasil ujian akhir terakhir perlu diulang. Anda dapat mendaftar kembali.
             </div>
         @endif
-        <form action="{{ route('tugas-akhir.daftar-sidang.store') }}" method="POST">
+        @if($sidang->first()?->status === 'perlu_perbaikan_berkas')
+            <div class="mb-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
+                Berkas pendaftaran Sidang perlu diperbaiki. Unggah ulang kelima dokumen untuk diperiksa TU.
+                @foreach($sidang->first()->documents->where('status', 'ditolak') as $document)
+                    <p class="mt-2"><strong>{{ $document->nama_dokumen }}:</strong> {{ $document->catatan ?: 'Silakan unggah ulang dokumen yang sesuai.' }}</p>
+                @endforeach
+            </div>
+        @endif
+        <p class="text-xs text-gray-500">
+            Unggah persyaratan untuk validasi TU. Setelah seluruh dokumen disetujui, pendaftaran masuk ke Prodi untuk penetapan jadwal.
+        </p>
+        <form action="{{ route('tugas-akhir.daftar-sidang.store') }}" method="POST" enctype="multipart/form-data" class="mt-4 rounded-xl border border-gray-200 bg-white p-5">
             @csrf
-            <button type="submit" class="rounded-lg bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f1214]">
-                {{ $sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasil === 'Mengulang' ? 'Daftar Ulang Sidang/Komprehensif' : 'Ajukan Pendaftaran Sidang/Komprehensif' }}
+            <h3 class="font-bold">Dokumen Persyaratan Sidang/Komprehensif</h3>
+            <p class="mt-1 text-xs text-gray-500">PDF, DOC, atau DOCX, maksimal 10 MB per dokumen.</p>
+            <div class="mt-4 grid gap-3 md:grid-cols-2">
+                @foreach(\App\Models\Jadwal::REQUIRED_EXAM_DOCUMENTS as $key => $document)
+                    <label class="rounded-lg border border-gray-200 p-3 text-sm font-semibold">
+                        {{ $document['nama'] }} <span class="text-red-600">*</span>
+                        <input type="file" name="dokumen[{{ $key }}]" accept=".pdf,.doc,.docx" required
+                               class="mt-2 block w-full text-xs text-gray-600">
+                    </label>
+                @endforeach
+            </div>
+            <button type="submit" class="mt-4 rounded-lg bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f1214]">
+                {{ $sidang->first()?->status === 'perlu_perbaikan_berkas' ? 'Kirim Ulang Berkas ke TU' : ($sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasil === 'Mengulang' ? 'Daftar Ulang Sidang/Komprehensif' : 'Ajukan Pendaftaran Sidang/Komprehensif') }}
             </button>
         </form>
     @endif
@@ -149,7 +171,7 @@
                                 <td class="py-3 px-4">
                                     <span class="px-3 py-1 rounded-full text-xs font-medium
                                         {{ in_array($item->status, ['terjadwal', 'selesai'], true) ? 'bg-green-100 text-green-700' : ($item->status === 'ditolak' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700') }}">
-                                        {{ ucfirst($item->status) }}
+                                        {{ ['menunggu_validasi_tu' => 'Menunggu Validasi TU', 'perlu_perbaikan_berkas' => 'Perlu Perbaikan Berkas', 'menunggu' => 'Menunggu Prodi'][$item->status] ?? ucfirst($item->status) }}
                                     </span>
                                 </td>
                                 <td class="py-3 px-4 text-gray-500">

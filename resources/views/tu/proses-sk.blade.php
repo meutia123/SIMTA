@@ -6,7 +6,7 @@
 
 @section('content')
 <div class="space-y-5">
-    <a href="{{ route('tu.administrasi-sk') }}"
+    <a href="{{ route('tu.administrasi-dokumen') }}"
        class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50">
         <span aria-hidden="true">←</span>
         Kembali

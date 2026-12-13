@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Models\Jadwal;
 use App\Models\TugasAkhir;
 use App\Models\User;
 use App\Notifications\MahasiswaNotification;
@@ -58,7 +59,12 @@ class TuDocumentController extends Controller
 
         if (in_array($validated['nama_dokumen'], ['SK Pembimbing', 'SK Tim Penguji'], true)) {
             return back()->withErrors([
-                'nama_dokumen' => 'SK diterbitkan melalui menu Administrasi SK.',
+                'nama_dokumen' => 'SK diterbitkan melalui menu Administrasi Dokumen.',
+            ])->withInput();
+        }
+        if ($validated['nama_dokumen'] === 'Berita Acara Sidang') {
+            return back()->withErrors([
+                'nama_dokumen' => 'Berita Acara Sidang diunggah dari daftar sidang yang telah selesai pada menu Administrasi Dokumen.',
             ])->withInput();
         }
 
@@ -99,6 +105,9 @@ class TuDocumentController extends Controller
 
     public function update(Request $request, Document $document)
     {
+        abort_if($this->isProtectedExamDocument($document), 403, 'Dokumen pendaftaran ujian harus diproses melalui menu Validasi Berkas.');
+        abort_if($document->nama_dokumen === 'Berita Acara Sidang', 403, 'Berita Acara Sidang dikelola melalui menu Administrasi Dokumen.');
+
         $validated = $request->validate([
             'nama_dokumen' => 'required|string|max:255',
             'jenis_dokumen' => 'required|string|max:255',
@@ -107,7 +116,12 @@ class TuDocumentController extends Controller
 
         if (in_array($validated['nama_dokumen'], ['SK Pembimbing', 'SK Tim Penguji'], true)) {
             return back()->withErrors([
-                'nama_dokumen' => 'SK diterbitkan melalui menu Administrasi SK.',
+                'nama_dokumen' => 'SK diterbitkan melalui menu Administrasi Dokumen.',
+            ])->withInput();
+        }
+        if ($validated['nama_dokumen'] === 'Berita Acara Sidang') {
+            return back()->withErrors([
+                'nama_dokumen' => 'Berita Acara Sidang dikelola dari menu Administrasi Dokumen.',
             ])->withInput();
         }
 
@@ -150,6 +164,9 @@ class TuDocumentController extends Controller
 
     public function destroy(Document $document)
     {
+        abort_if($this->isProtectedExamDocument($document), 403, 'Dokumen pendaftaran ujian tidak dapat dihapus saat sedang diproses.');
+        abort_if($document->nama_dokumen === 'Berita Acara Sidang', 403, 'Berita Acara Sidang dikelola melalui menu Administrasi Dokumen.');
+
         if (
             Storage::disk('public')->exists($document->file_path)
             && !Storage::disk('public')->delete($document->file_path)
@@ -171,5 +188,14 @@ class TuDocumentController extends Controller
         abort_unless(Storage::disk('public')->exists($document->file_path), 404);
 
         return Storage::disk('public')->download($document->file_path, $document->file_name);
+    }
+
+    private function isProtectedExamDocument(Document $document): bool
+    {
+        $schedule = $document->jadwal;
+
+        return $schedule
+            && in_array($schedule->status, ['menunggu_validasi_tu', 'perlu_perbaikan_berkas', 'menunggu'], true)
+            && in_array($document->nama_dokumen, array_column(Jadwal::REQUIRED_EXAM_DOCUMENTS, 'nama'), true);
     }
 }

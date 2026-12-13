@@ -78,6 +78,7 @@ Route::middleware(['auth', 'role:dosen'])->group(function () {
     Route::get('/dosen/jadwal/{jadwal}/nilai/lihat', [DosenNilaiController::class, 'show'])->name('dosen.nilai.show');
     Route::get('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'edit'])->name('dosen.nilai');
     Route::post('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'store'])->name('dosen.nilai.store');
+    Route::patch('/dosen/sempro/{jadwal}/persetujuan-ulang', [DosenDashboardController::class, 'approveSemproRepeat'])->name('dosen.sempro.persetujuan-ulang');
     Route::get('/dosen/keterlibatan', [DosenDashboardController::class, 'keterlibatan'])->name('dosen.keterlibatan');
     Route::get('/dosen/dokumen', [DosenDashboardController::class, 'dokumen'])->name('dosen.dokumen');
     Route::get('/dosen/dokumen/{document}/download', [DosenDashboardController::class, 'downloadDocument'])->name('dosen.dokumen.download');
@@ -95,6 +96,7 @@ Route::middleware(['auth', 'role:prodi'])->group(function () {
     Route::get('/prodi/laporan', [ProdiMonitoringController::class, 'report'])->name('prodi.laporan');
     Route::get('/prodi/laporan/export', [ProdiMonitoringController::class, 'exportReport'])->name('prodi.laporan.export');
     Route::get('/prodi/rekap-dosen', [ProdiMonitoringController::class, 'lecturerInvolvement'])->name('prodi.rekap-dosen');
+    Route::get('/prodi/rekap-dosen/export', [ProdiMonitoringController::class, 'exportLecturerInvolvement'])->name('prodi.rekap-dosen.export');
     Route::get('/prodi/validasi-nilai', [ProdiValidasiNilaiController::class, 'index'])->name('prodi.validasi-nilai');
     Route::get('/prodi/validasi-nilai/{jadwal}', [ProdiValidasiNilaiController::class, 'show'])->name('prodi.validasi-nilai.show');
     Route::patch('/prodi/validasi-nilai/{jadwal}/validate', [ProdiValidasiNilaiController::class, 'validateGrade'])->name('prodi.validasi-nilai.validate');
@@ -105,6 +107,9 @@ Route::middleware(['auth', 'role:prodi'])->group(function () {
     Route::put('/prodi/pengajuan-tugas-akhir/{tugasAkhir}/pembimbing', [ProdiTugasAkhirController::class, 'assignPembimbing'])->name('prodi.pengajuan-tugas-akhir.pembimbing.update');
     Route::put('/prodi/pengajuan-tugas-akhir/{tugasAkhir}', [ProdiTugasAkhirController::class, 'update'])->name('prodi.pengajuan-tugas-akhir.update');
     Route::get('/prodi/sempro', [ProdiJadwalController::class, 'sempro'])->name('prodi.sempro');
+    Route::post('/prodi/sempro/{jadwal}/penguji', [ProdiJadwalController::class, 'assignSemproExaminers'])->name('prodi.sempro.penguji');
+    Route::get('/prodi/sempro/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'editSemproSchedule'])->name('prodi.sempro.penjadwalan');
+    Route::put('/prodi/sempro/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'scheduleSempro'])->name('prodi.sempro.penjadwalan.store');
     Route::get('/prodi/sidang', [ProdiJadwalController::class, 'sidang'])->name('prodi.sidang');
     Route::get('/prodi/jadwal', [ProdiJadwalController::class, 'index'])->name('prodi.jadwal');
     Route::post('/prodi/jadwal', [ProdiJadwalController::class, 'store'])->name('prodi.jadwal.store');
@@ -127,7 +132,10 @@ Route::middleware(['auth', 'role:tu'])->group(function () {
     ->name('tu.validasi-berkas');
     Route::put('/tu/validasi-berkas/{document}', [TuValidasiBerkasController::class, 'update'])
     ->name('tu.validasi-berkas.update');
-    Route::get('/tu/administrasi-sk', [TuSuratKeputusanController::class, 'index'])->name('tu.administrasi-sk');
+    Route::get('/tu/administrasi-dokumen', [TuSuratKeputusanController::class, 'index'])->name('tu.administrasi-dokumen');
+    Route::get('/tu/administrasi-sk', fn () => redirect()->route('tu.administrasi-dokumen'))->name('tu.administrasi-sk');
+    Route::post('/tu/administrasi-dokumen/sidang/{jadwal}/berita-acara', [TuSuratKeputusanController::class, 'storeBeritaAcara'])
+        ->name('tu.administrasi-dokumen.berita-acara.store');
     Route::get('/tu/proses-sk/{jenis}/{id}', [TuSuratKeputusanController::class, 'process'])
         ->whereNumber('id')
         ->name('tu.proses-sk');

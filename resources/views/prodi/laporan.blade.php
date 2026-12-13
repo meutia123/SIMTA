@@ -44,22 +44,22 @@
 
     <section class="rounded-lg border border-gray-200 bg-white p-5">
         <h2 class="font-bold">
-            Jumlah Mahasiswa Per Tahap
+            Jumlah Mahasiswa Per Angkatan
             @if($periode)
                 - {{ $periods[$periode] }}
             @endif
         </h2>
-        <div class="mt-5 space-y-4">
-            @foreach($stageCounts as $stage)
-                <div class="grid items-center gap-3 text-sm sm:grid-cols-[150px_minmax(0,1fr)_36px]">
-                    <span class="font-medium">{{ $stage['label'] }}</span>
+        <div class="mt-5 space-y-5">
+            @foreach($cohortCounts as $cohort)
+                <div class="grid items-center gap-3 text-sm sm:grid-cols-[150px_minmax(0,1fr)_110px]">
+                    <span class="font-medium">{{ $cohort['label'] }}</span>
                     <div class="h-2.5 rounded-full bg-indigo-100" role="progressbar"
-                         aria-label="{{ $stage['label'] }}"
-                         aria-valuemin="0" aria-valuemax="{{ $maxStageCount }}" aria-valuenow="{{ $stage['count'] }}">
+                         aria-label="Kelulusan {{ $cohort['label'] }}"
+                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $cohort['percentage'] }}">
                         <div class="h-2.5 rounded-full bg-blue-600"
-                             style="width: {{ ($stage['count'] / $maxStageCount) * 100 }}%"></div>
+                             style="width: {{ $cohort['percentage'] }}%"></div>
                     </div>
-                    <span class="text-right font-semibold">{{ $stage['count'] }}</span>
+                    <span class="text-right text-xs font-semibold">{{ $cohort['completed'] }}/{{ $cohort['total'] }} ({{ $cohort['percentage'] }}%)</span>
                 </div>
             @endforeach
         </div>

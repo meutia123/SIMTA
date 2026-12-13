@@ -257,7 +257,8 @@
                         @foreach($dokumenWajib as $dw)
                             @php
                                 $sudahAda = $documents->where('nama_dokumen', $dw['nama'])->first();
-                                $diterbitkanTu = in_array($dw['nama'], ['SK Pembimbing', 'SK Tim Penguji'], true);
+                                $diterbitkanTu = in_array($dw['nama'], ['SK Pembimbing', 'SK Tim Penguji'], true)
+                                    || ($dw['dikelola_tu'] ?? false);
                             @endphp
                             @if(!$sudahAda && !$diterbitkanTu)
                                 <option value="{{ $dw['nama'] }}">{{ $dw['nama'] }} (Wajib)</option>
@@ -265,7 +266,7 @@
                         @endforeach
                         <option value="Lainnya">Lainnya (Tambahan)</option>
                     </select>
-                    <p class="mt-2 text-xs text-gray-500">SK Pembimbing dan SK Tim Penguji diterbitkan TU dan dapat diunduh setelah tersedia.</p>
+                    <p class="mt-2 text-xs text-gray-500">SK Pembimbing, SK Tim Penguji, dan Berita Acara Sidang dikelola TU dan dapat diunduh setelah tersedia.</p>
                 </div>
 
                 <div id="divNamaDokumenLain" class="hidden">
@@ -407,6 +408,7 @@
                         'Proposal Tugas Akhir': 'Proposal',
                         'SK Tim Penguji': 'Surat Keputusan',
                         'Berita Acara': 'Berita Acara',
+                        'Berita Acara Sidang': 'Berita Acara',
                         'Lembar Persetujuan': 'Lembar Persetujuan',
                     };
                     inputJenis.value = jenisMap[selectedOption.value] || '';

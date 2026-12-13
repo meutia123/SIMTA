@@ -46,7 +46,7 @@ class TuWorkflowTest extends TestCase
             ->assertSee('Permintaan SK pembimbing')
             ->assertSee('Permintaan SK tim penguji');
 
-        $this->get(route('tu.administrasi-sk', ['jenis' => 'pembimbing', 'status' => 'perlu']))
+        $this->get(route('tu.administrasi-dokumen', ['jenis' => 'pembimbing', 'status' => 'perlu']))
             ->assertOk()
             ->assertSee('Mahasiswa SIMTA')
             ->assertSee('SK Pembimbing')
@@ -57,6 +57,9 @@ class TuWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Nomor SK')
             ->assertSee('Unggah file SK');
+
+        $this->get(route('tu.administrasi-sk'))
+            ->assertRedirect(route('tu.administrasi-dokumen'));
     }
 
     public function test_tu_can_issue_both_sk_types_and_only_related_users_can_download_them(): void
@@ -65,6 +68,7 @@ class TuWorkflowTest extends TestCase
         $student = User::factory()->create(['role' => 'mahasiswa']);
         $otherStudent = User::factory()->create(['role' => 'mahasiswa']);
         $tu = User::factory()->create(['role' => 'tu']);
+        $prodi = User::factory()->create(['role' => 'prodi']);
         $advisor = User::factory()->create(['role' => 'dosen']);
         $task = TugasAkhir::create([
             'user_id' => $student->id,
@@ -90,7 +94,7 @@ class TuWorkflowTest extends TestCase
                 'tanggal_sk' => now()->toDateString(),
                 'file_sk' => UploadedFile::fake()->create('sk-pembimbing.pdf', 20, 'application/pdf'),
             ])
-            ->assertRedirect(route('tu.administrasi-sk'));
+            ->assertRedirect(route('tu.administrasi-dokumen'));
 
         $this->assertDatabaseHas('tugas_akhirs', [
             'id' => $task->id,
@@ -101,7 +105,7 @@ class TuWorkflowTest extends TestCase
             'nomor_sk' => 'SK/002/2026',
             'tanggal_sk' => now()->toDateString(),
             'file_sk' => UploadedFile::fake()->create('sk-penguji.pdf', 20, 'application/pdf'),
-        ])->assertRedirect(route('tu.administrasi-sk'));
+        ])->assertRedirect(route('tu.administrasi-dokumen'));
 
         $this->actingAs($student)
             ->get(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))
@@ -123,8 +127,80 @@ class TuWorkflowTest extends TestCase
             ->assertSee('SK Terkait')
             ->assertSee(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]));
 
+        $this->actingAs($prodi)
+            ->get(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))
+            ->assertOk();
+        $this->get(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]))
+            ->assertOk();
+        $this->get(route('prodi.pengajuan-tugas-akhir'))
+            ->assertOk()
+            ->assertSee(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]));
+
         $this->actingAs($otherStudent)
             ->get(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))
+            ->assertForbidden();
+    }
+
+    public function test_tu_manages_berita_acara_sidang_from_administrasi_dokumen(): void
+    {
+        Storage::fake('public');
+        $student = User::factory()->create(['role' => 'mahasiswa', 'name' => 'Mahasiswa Sidang']);
+        $tu = User::factory()->create(['role' => 'tu']);
+        $task = TugasAkhir::create([
+            'user_id' => $student->id,
+            'judul' => 'Sistem Informasi Perpustakaan',
+            'status' => 'Disetujui',
+        ]);
+        $completedSidang = Jadwal::create([
+            'user_id' => $student->id,
+            'tugas_akhir_id' => $task->id,
+            'jenis' => 'sidang',
+            'status' => 'selesai',
+            'waktu' => now()->subDay(),
+        ]);
+        Jadwal::create([
+            'user_id' => $student->id,
+            'tugas_akhir_id' => $task->id,
+            'jenis' => 'sidang',
+            'status' => 'terjadwal',
+            'waktu' => now()->addDay(),
+        ]);
+
+        $this->actingAs($tu)
+            ->get(route('tu.administrasi-dokumen', ['jenis' => 'berita_acara']))
+            ->assertOk()
+            ->assertSee('Administrasi Dokumen')
+            ->assertSee('Berita Acara Sidang')
+            ->assertSee('Mahasiswa Sidang');
+
+        $this->post(route('tu.administrasi-dokumen.berita-acara.store', $completedSidang), [
+            'file_berita_acara' => UploadedFile::fake()->createWithContent('berita-acara.pdf', 'isi berita acara'),
+        ])->assertRedirect(route('tu.administrasi-dokumen', ['jenis' => 'berita_acara']));
+
+        $document = Document::where('nama_dokumen', 'Berita Acara Sidang')->firstOrFail();
+        $this->assertSame($completedSidang->id, $document->jadwal_id);
+        $this->assertSame($task->id, $document->tugas_akhir_id);
+        $this->assertSame($tu->id, $document->uploaded_by);
+        $this->assertSame('diverifikasi', $document->status);
+
+        $oldPath = $document->file_path;
+        $this->post(route('tu.administrasi-dokumen.berita-acara.store', $completedSidang), [
+            'file_berita_acara' => UploadedFile::fake()->createWithContent('berita-acara-revisi.pdf', 'revisi'),
+        ])->assertRedirect(route('tu.administrasi-dokumen', ['jenis' => 'berita_acara']));
+        $this->assertDatabaseCount('documents', 1);
+        $this->assertSame('berita-acara-revisi.pdf', $document->fresh()->file_name);
+        Storage::disk('public')->assertMissing($oldPath);
+
+        $this->actingAs($student)
+            ->get(route('dokumen'))
+            ->assertOk()
+            ->assertSee('Berita Acara Sidang')
+            ->assertSee('Dikelola TU');
+        $this->get(route('dokumen.download', $document))->assertOk();
+        $this->delete(route('dokumen.hapus', $document))->assertForbidden();
+
+        $this->actingAs($tu)
+            ->delete(route('tu.dokumen.destroy', $document))
             ->assertForbidden();
     }
 
@@ -140,6 +216,11 @@ class TuWorkflowTest extends TestCase
                 'file' => UploadedFile::fake()->create('sk.pdf', 20, 'application/pdf'),
             ])
             ->assertSessionHasErrors('nama_dokumen');
+        $this->post(route('dokumen.upload'), [
+            'nama_dokumen' => 'Berita Acara Sidang',
+            'jenis_dokumen' => 'Berita Acara',
+            'file' => UploadedFile::fake()->create('berita-acara.pdf', 20, 'application/pdf'),
+        ])->assertSessionHasErrors('nama_dokumen');
 
         $this->assertDatabaseCount('documents', 0);
     }

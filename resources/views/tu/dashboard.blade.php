@@ -2,7 +2,7 @@
 
 @section('title', 'Dashboard TU - SIMTA')
 @section('page-label', 'Dashboard TU!')
-@section('page-description', 'Ringkasan permintaan dan penerbitan SK')
+@section('page-description', 'Ringkasan administrasi dokumen tugas akhir')
 
 @section('content')
 <div class="space-y-5">
@@ -22,13 +22,13 @@
             <p class="text-xs text-red-100">Selamat Datang</p>
             <h1 class="mt-1 text-lg font-bold">Halo, {{ Auth::user()->name }}!</h1>
             <p class="mt-1 text-xs text-red-100">
-                Kelola administrasi SK dan dokumen tugas akhir mahasiswa.
+                Kelola SK Pembimbing, SK Tim Penguji, dan Berita Acara Sidang mahasiswa.
             </p>
         </div>
-        <a href="{{ route('tu.administrasi-sk', ['status' => 'perlu']) }}"
+        <a href="{{ route('tu.administrasi-dokumen', ['status' => 'perlu']) }}"
            class="inline-flex items-center gap-3 rounded bg-white px-5 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50">
             <span aria-hidden="true">▤</span>
-            Proses SK
+            Administrasi Dokumen
         </a>
     </section>
 
@@ -38,6 +38,14 @@
             <p class="mt-1 text-xs text-gray-500">Unggah, perbarui, dan kelola dokumen mahasiswa.</p>
         </div>
         <span class="rounded-full bg-blue-100 px-3 py-1 text-sm font-bold text-blue-700">{{ $documentCount }} dokumen</span>
+    </a>
+
+    <a href="{{ route('tu.validasi-berkas') }}" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#efd0d0] bg-[#fffafa] p-4 hover:border-[#841719]">
+        <div>
+            <p class="font-semibold">Validasi Berkas Sempro dan Sidang</p>
+            <p class="mt-1 text-xs text-gray-500">Periksa berkas persyaratan sebelum pendaftaran diteruskan ke Prodi.</p>
+        </div>
+        <span class="rounded-full bg-red-100 px-3 py-1 text-sm font-bold text-[#841719]">{{ $examValidationCount }} menunggu</span>
     </a>
 
     <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

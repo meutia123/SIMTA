@@ -15,6 +15,7 @@ class ProdiJadwalController extends Controller
     public function index()
     {
         $jadwal = Jadwal::with(['mahasiswa', 'tugasAkhir', 'penguji'])
+            ->whereNotIn('status', ['menunggu_validasi_tu', 'perlu_perbaikan_berkas'])
             ->latest()
             ->get();
         $mahasiswa = User::where('role', 'mahasiswa')
@@ -41,7 +42,8 @@ class ProdiJadwalController extends Controller
             'q' => 'nullable|string|max:255',
         ]);
         $query = Jadwal::with(['mahasiswa', 'tugasAkhir', 'penguji'])
-            ->where('jenis', $jenis);
+            ->where('jenis', $jenis)
+            ->whereNotIn('status', ['menunggu_validasi_tu', 'perlu_perbaikan_berkas']);
 
         if (!empty($validated['q'])) {
             $search = trim($validated['q']);
@@ -100,8 +102,16 @@ class ProdiJadwalController extends Controller
 
     public function tetapkan(Request $request, Jadwal $jadwal)
     {
+        if ($jadwal->jenis === 'sempro') {
+            return $this->scheduleSempro($request, $jadwal);
+        }
+
         if (in_array($jadwal->status, ['ditolak', 'selesai'], true)) {
             return back()->withErrors('Pendaftaran yang ditolak atau selesai tidak dapat diubah.');
+        }
+
+        if ($jadwal->jenis === 'sidang' && !in_array($jadwal->status, ['menunggu', 'terjadwal'], true)) {
+            return back()->withErrors('Pendaftaran hanya dapat dijadwalkan setelah berkas disetujui TU.');
         }
 
         $validated = $request->validate([
@@ -117,10 +127,7 @@ class ProdiJadwalController extends Controller
             'catatan' => null,
         ];
 
-        if (
-            in_array($jadwal->jenis, ['sempro', 'sidang'], true)
-            && ! $jadwal->sk_tim_penguji_diminta_at
-        ) {
+        if ($jadwal->jenis === 'sidang' && ! $jadwal->sk_tim_penguji_diminta_at) {
             $changes['sk_tim_penguji_diminta_at'] = now();
         }
 
@@ -134,6 +141,91 @@ class ProdiJadwalController extends Controller
         ));
 
         return $this->redirectToStage($jadwal, 'Jadwal berhasil ditetapkan.', $request->input('return_to'));
+    }
+
+    public function assignSemproExaminers(Request $request, Jadwal $jadwal)
+    {
+        abort_unless($jadwal->jenis === 'sempro', 404);
+
+        if ($jadwal->status !== 'menunggu') {
+            return back()->withErrors('Penguji Sempro hanya dapat ditetapkan setelah berkas disetujui TU dan sebelum jadwal dibuat.');
+        }
+
+        $request->validate([
+            'dosen_penguji_ids' => 'required|array|min:1',
+        ]);
+        $examiners = $this->validateExaminers($request);
+
+        $jadwal->update(['dosen_penguji' => $examiners['label']]);
+        $jadwal->penguji()->sync($examiners['ids']);
+
+        return redirect()->route('prodi.sempro.penjadwalan', $jadwal)
+            ->with('success', 'Tim penguji ditetapkan. Lengkapi waktu dan lokasi seminar.');
+    }
+
+    public function editSemproSchedule(Jadwal $jadwal)
+    {
+        abort_unless($jadwal->jenis === 'sempro', 404);
+
+        if (!in_array($jadwal->status, ['menunggu', 'terjadwal'], true)) {
+            return redirect()->route('prodi.sempro')
+                ->withErrors('Pendaftaran Sempro ini tidak dapat dijadwalkan.');
+        }
+
+        $jadwal->load(['mahasiswa', 'tugasAkhir', 'penguji']);
+
+        if ($jadwal->penguji->isEmpty()) {
+            return redirect()->route('prodi.sempro')
+                ->withErrors('Tetapkan tim penguji sebelum membuka penjadwalan Sempro.');
+        }
+
+        return view('prodi.penjadwalan-sempro', compact('jadwal'));
+    }
+
+    public function scheduleSempro(Request $request, Jadwal $jadwal)
+    {
+        abort_unless($jadwal->jenis === 'sempro', 404);
+
+        if (!in_array($jadwal->status, ['menunggu', 'terjadwal'], true)) {
+            return back()->withErrors('Pendaftaran Sempro ini tidak dapat dijadwalkan.');
+        }
+
+        $jadwal->loadMissing(['mahasiswa', 'penguji']);
+        if ($jadwal->penguji->isEmpty()) {
+            return redirect()->route('prodi.sempro')
+                ->withErrors('Tetapkan tim penguji sebelum menyimpan jadwal Sempro.');
+        }
+
+        $validated = $request->validate([
+            'waktu' => 'required|date|after:now',
+            'lokasi' => 'required|string|max:255',
+        ]);
+        $isReschedule = $jadwal->status === 'terjadwal';
+        $changes = [
+            ...$validated,
+            'status' => 'terjadwal',
+            'catatan' => null,
+        ];
+
+        if (!$jadwal->sk_tim_penguji_diminta_at) {
+            $changes['sk_tim_penguji_diminta_at'] = now();
+        }
+
+        $jadwal->update($changes);
+        $jadwal->mahasiswa->notify(new MahasiswaNotification(
+            $isReschedule ? 'Jadwal Seminar Proposal diperbarui.' : 'Jadwal Seminar Proposal telah ditetapkan.',
+            route('jadwal')
+        ));
+
+        foreach ($jadwal->penguji as $penguji) {
+            $penguji->notify(new MahasiswaNotification(
+                $isReschedule ? 'Jadwal Seminar Proposal diperbarui.' : 'Anda ditetapkan sebagai penguji Seminar Proposal.',
+                route('dosen.jadwal')
+            ));
+        }
+
+        return redirect()->route('prodi.sempro')
+            ->with('success', $isReschedule ? 'Jadwal Sempro berhasil diperbarui.' : 'Jadwal Sempro berhasil disimpan dan dibagikan.');
     }
 
     public function tolak(Request $request, Jadwal $jadwal)

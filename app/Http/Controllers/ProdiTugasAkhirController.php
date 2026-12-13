@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\MahasiswaNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 
 class ProdiTugasAkhirController extends Controller
 {
@@ -72,15 +73,17 @@ class ProdiTugasAkhirController extends Controller
         abort_unless($tugasAkhir->status === 'Disetujui', 404);
 
         $tugasAkhir->load(['mahasiswa', 'calonDosen1', 'calonDosen2', 'calonDosen3']);
-        $dosen = User::where('role', 'dosen')->orderBy('name')->get();
         $suggestedIds = collect([
             $tugasAkhir->calon_dosen_1,
             $tugasAkhir->calon_dosen_2,
             $tugasAkhir->calon_dosen_3,
         ])->filter()->unique()->values();
-        $rekomendasi = $dosen->whereIn('id', $suggestedIds)
+        $rekomendasi = User::where('role', 'dosen')
+            ->whereIn('id', $suggestedIds)
+            ->get()
             ->sortBy(fn (User $item) => $suggestedIds->search($item->id))
             ->values();
+        $dosen = $rekomendasi;
 
         return view('prodi.tetapkan-pembimbing', compact('tugasAkhir', 'dosen', 'rekomendasi'));
     }
@@ -91,10 +94,11 @@ class ProdiTugasAkhirController extends Controller
             return back()->withErrors('Pengajuan ini tidak lagi menunggu pemeriksaan.');
         }
 
+        $candidateIds = $this->candidateIds($tugasAkhir);
         $validated = $request->validate([
             'status' => 'required|in:Disetujui,Perlu Perbaikan,Ditolak',
-            'dosen_pembimbing_1' => 'nullable|exists:users,id',
-            'dosen_pembimbing_2' => 'nullable|different:dosen_pembimbing_1|exists:users,id',
+            'dosen_pembimbing_1' => ['nullable', 'exists:users,id', Rule::in($candidateIds)],
+            'dosen_pembimbing_2' => ['nullable', 'different:dosen_pembimbing_1', 'exists:users,id', Rule::in($candidateIds)],
             'catatan_prodi' => 'required_if:status,Perlu Perbaikan|nullable|string|max:2000',
         ]);
 
@@ -106,7 +110,7 @@ class ProdiTugasAkhirController extends Controller
         }
 
         if ($validated['status'] === 'Disetujui' && !empty($validated['dosen_pembimbing_1'])) {
-            $this->ensureSelectedAdvisorsAreDosen($validated);
+            $this->ensureSelectedAdvisorsAreDosen($tugasAkhir, $validated);
         }
 
         $changes = [
@@ -135,11 +139,12 @@ class ProdiTugasAkhirController extends Controller
     {
         abort_unless($tugasAkhir->status === 'Disetujui', 404);
 
+        $candidateIds = $this->candidateIds($tugasAkhir);
         $validated = $request->validate([
-            'dosen_pembimbing_1' => 'required|different:dosen_pembimbing_2|exists:users,id',
-            'dosen_pembimbing_2' => 'required|different:dosen_pembimbing_1|exists:users,id',
+            'dosen_pembimbing_1' => ['required', 'different:dosen_pembimbing_2', 'exists:users,id', Rule::in($candidateIds)],
+            'dosen_pembimbing_2' => ['required', 'different:dosen_pembimbing_1', 'exists:users,id', Rule::in($candidateIds)],
         ]);
-        $this->ensureSelectedAdvisorsAreDosen($validated);
+        $this->ensureSelectedAdvisorsAreDosen($tugasAkhir, $validated);
 
         $changes = [
             ...$validated,
@@ -152,19 +157,33 @@ class ProdiTugasAkhirController extends Controller
         ));
 
         return redirect()->route('prodi.pengajuan-tugas-akhir')
-            ->with('success', 'Dosen pembimbing berhasil ditetapkan.');
+            ->with('success', 'Dosen pembimbing berhasil ditetapkan. Permintaan SK Pembimbing otomatis diteruskan ke TU.');
     }
 
-    private function ensureSelectedAdvisorsAreDosen(array $validated): void
+    private function ensureSelectedAdvisorsAreDosen(TugasAkhir $tugasAkhir, array $validated): void
     {
+        $candidateIds = $this->candidateIds($tugasAkhir);
+
         foreach (['dosen_pembimbing_1', 'dosen_pembimbing_2'] as $field) {
             if (
                 isset($validated[$field])
-                && !User::where('id', $validated[$field])->where('role', 'dosen')->exists()
+                && (
+                    !in_array((int) $validated[$field], $candidateIds, true)
+                    || !User::where('id', $validated[$field])->where('role', 'dosen')->exists()
+                )
             ) {
-                abort(422, 'Pembimbing harus dipilih dari akun dosen.');
+                abort(422, 'Pembimbing harus dipilih dari tiga calon dosen yang diusulkan mahasiswa.');
             }
         }
+    }
+
+    private function candidateIds(TugasAkhir $tugasAkhir): array
+    {
+        return collect([
+            $tugasAkhir->calon_dosen_1,
+            $tugasAkhir->calon_dosen_2,
+            $tugasAkhir->calon_dosen_3,
+        ])->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     private function findSimilarTitles(TugasAkhir $current): Collection

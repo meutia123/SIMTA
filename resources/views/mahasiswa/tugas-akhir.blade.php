@@ -50,7 +50,7 @@
             Progres Tugas Akhir Saya
         </h3>
 
-        <div class="grid grid-cols-4 text-center gap-2">
+        <div class="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
 
             <div>
                 <div class="w-10 h-10 mx-auto rounded-full {{ $tugasAkhir ? 'bg-green-700 text-white' : 'bg-gray-300 text-black' }} flex items-center justify-center">
@@ -144,6 +144,19 @@
                     <span class="rounded px-3 py-1 {{ $tugasAkhir?->status === 'Disetujui' ? 'bg-green-100 text-green-700' : ($tugasAkhir?->status === 'Ditolak' ? 'bg-red-100 text-red-700' : ($tugasAkhir?->status === 'Perlu Perbaikan' ? 'bg-orange-100 text-orange-700' : 'bg-yellow-100 text-yellow-700')) }}">
                         {{ $tugasAkhir->status ?? 'Belum Ada' }}
                     </span>
+                </td>
+            </tr>
+
+            <tr class="border-b">
+                <td class="py-3 font-semibold">Tahap Saat Ini</td>
+                <td>
+                    @if($tugasAkhir?->status === 'Menunggu')
+                        Pengajuan judul sedang diperiksa Prodi.
+                    @elseif($tugasAkhir?->status === 'Disetujui')
+                        Judul disetujui Prodi; menunggu penetapan dua pembimbing jika belum tersedia.
+                    @else
+                        {{ $tugasAkhir?->status ?? 'Belum mengajukan judul' }}
+                    @endif
                 </td>
             </tr>
 

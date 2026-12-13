@@ -11,6 +11,7 @@ class Document extends Model
         'user_id',
         'uploaded_by',
         'tugas_akhir_id',
+        'jadwal_id',
         'nama_dokumen',
         'jenis_dokumen',
         'file_path',
@@ -33,5 +34,10 @@ class Document extends Model
     public function tugasAkhir(): BelongsTo
     {
         return $this->belongsTo(TugasAkhir::class);
+    }
+
+    public function jadwal(): BelongsTo
+    {
+        return $this->belongsTo(Jadwal::class);
     }
 }

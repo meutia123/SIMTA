@@ -95,6 +95,12 @@
                                             Detail
                                         </a>
                                     @endif
+                                    @if($item->sk_pembimbing_file)
+                                        <a href="{{ route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $item->id]) }}"
+                                           class="font-semibold text-[#841719] hover:underline">
+                                            Unduh SK Pembimbing
+                                        </a>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

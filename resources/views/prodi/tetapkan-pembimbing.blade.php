@@ -43,7 +43,7 @@
         @csrf
         @method('PUT')
         <h2 class="font-bold">Penetapan Pembimbing</h2>
-        <p class="mt-1 text-xs text-gray-500">Pilih dua dosen yang berbeda. Mahasiswa akan menerima notifikasi setelah disimpan.</p>
+        <p class="mt-1 text-xs text-gray-500">Pilih dua dosen berbeda dari calon yang diusulkan mahasiswa. Setelah ditetapkan, permintaan SK Pembimbing otomatis masuk ke TU.</p>
         <div class="mt-4 grid gap-4 md:grid-cols-2">
             @foreach([1, 2] as $number)
                 <label class="text-sm font-semibold">

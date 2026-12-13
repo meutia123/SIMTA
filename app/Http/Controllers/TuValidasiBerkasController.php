@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Document;
 use App\Models\Jadwal;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use App\Notifications\MahasiswaNotification;
+use Illuminate\Http\Request;
 
 class TuValidasiBerkasController extends Controller
 {
@@ -17,14 +16,13 @@ class TuValidasiBerkasController extends Controller
             'q' => 'nullable|string|max:255',
         ]);
 
-        $query = Jadwal::with(['mahasiswa', 'tugasAkhir'])
+        $query = Jadwal::with(['mahasiswa', 'tugasAkhir', 'documents'])
             ->whereHas('tugasAkhir')
-            ->whereExists(function ($subquery) {
-                $subquery->selectRaw('1')
-                    ->from('documents')
-                    ->whereColumn('documents.user_id', 'jadwals.user_id')
-                    ->whereColumn('documents.tugas_akhir_id', 'jadwals.tugas_akhir_id')
-                    ->whereColumn('documents.uploaded_by', 'documents.user_id');
+            ->where('status', 'menunggu_validasi_tu')
+            ->whereHas('documents', function ($subquery) {
+                $subquery->whereColumn('documents.user_id', 'jadwals.user_id')
+                    ->whereColumn('documents.uploaded_by', 'jadwals.user_id')
+                    ->whereIn('documents.nama_dokumen', array_column(Jadwal::REQUIRED_EXAM_DOCUMENTS, 'nama'));
             });
 
         if (($filters['jenis'] ?? 'semua') !== 'semua') {
@@ -43,11 +41,12 @@ class TuValidasiBerkasController extends Controller
         $pengajuan = $query->latest()->get();
 
         foreach ($pengajuan as $item) {
-            $item->dokumen_validasi = Document::where('user_id', $item->user_id)
-                ->where('tugas_akhir_id', $item->tugas_akhir_id)
-                ->whereColumn('uploaded_by', 'user_id')
-                ->latest()
-                ->get();
+            $item->dokumen_validasi = $item->documents
+                ->where('user_id', $item->user_id)
+                ->where('uploaded_by', $item->user_id)
+                ->whereIn('nama_dokumen', array_column(Jadwal::REQUIRED_EXAM_DOCUMENTS, 'nama'))
+                ->sortByDesc('id')
+                ->values();
         }
 
         return view('tu.validasi-berkas', [
@@ -68,12 +67,17 @@ class TuValidasiBerkasController extends Controller
             'Dokumen ini bukan dokumen unggahan mahasiswa.'
         );
 
-        // Pastikan dokumen terkait dengan pengajuan Sempro atau Sidang.
-        $terdaftar = Jadwal::where('user_id', $document->user_id)
+        $schedule = Jadwal::whereKey($document->jadwal_id)
+            ->where('user_id', $document->user_id)
             ->where('tugas_akhir_id', $document->tugas_akhir_id)
-            ->exists();
-
-        abort_unless($terdaftar, 404);
+            ->where('status', 'menunggu_validasi_tu')
+            ->first();
+        abort_unless(
+            $schedule
+            && (int) $document->uploaded_by === (int) $document->user_id
+            && in_array($document->nama_dokumen, array_column(Jadwal::REQUIRED_EXAM_DOCUMENTS, 'nama'), true),
+            404
+        );
 
         $validated = $request->validate([
             'status' => 'required|in:diverifikasi,ditolak',
@@ -89,14 +93,42 @@ class TuValidasiBerkasController extends Controller
                 : null,
         ]);
 
+        $requiredDocuments = $schedule->documents()
+            ->where('user_id', $schedule->user_id)
+            ->where('uploaded_by', $schedule->user_id)
+            ->whereIn('nama_dokumen', array_column(Jadwal::REQUIRED_EXAM_DOCUMENTS, 'nama'))
+            ->orderByDesc('id')
+            ->get()
+            ->unique('nama_dokumen');
+        $allReviewed = count(Jadwal::REQUIRED_EXAM_DOCUMENTS) === $requiredDocuments->count()
+            && $requiredDocuments->every(fn (Document $item) => in_array($item->status, ['diverifikasi', 'ditolak'], true));
+        $hasRejection = false;
+
+        if ($allReviewed) {
+            $hasRejection = $requiredDocuments->contains(fn (Document $item) => $item->status === 'ditolak');
+            $schedule->update([
+                'status' => $hasRejection ? 'perlu_perbaikan_berkas' : 'menunggu',
+            ]);
+        }
+
         $pesan = $validated['status'] === 'diverifikasi'
             ? 'Dokumen "' . $document->nama_dokumen . '" telah disetujui oleh TU.'
             : 'Dokumen "' . $document->nama_dokumen . '" ditolak oleh TU. Alasan: ' . $validated['catatan'];
 
         $document->user->notify(new MahasiswaNotification(
             $pesan,
-            route('dokumen')
+            route($schedule->jenis === 'sempro' ? 'tugas-akhir.daftar-sempro' : 'tugas-akhir.daftar-sidang')
         ));
+
+        if ($allReviewed) {
+            $message = $hasRejection
+                ? 'Berkas pendaftaran ujian perlu diperbaiki dan dikirim ulang.'
+                : 'Seluruh berkas pendaftaran ujian telah diverifikasi TU dan diteruskan ke Prodi.';
+            $document->user->notify(new MahasiswaNotification(
+                $message,
+                route($schedule->jenis === 'sempro' ? 'tugas-akhir.daftar-sempro' : 'tugas-akhir.daftar-sidang')
+            ));
+        }
 
         return back()->with('success', 'Status validasi dokumen berhasil diperbarui.');
     }

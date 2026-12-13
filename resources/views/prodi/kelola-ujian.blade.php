@@ -90,41 +90,70 @@
                             <td class="p-3">
                                 <div class="min-w-52 space-y-2">
                                     @if($item->status === 'menunggu')
-                                        <details class="rounded border border-gray-200 p-2">
-                                            <summary class="cursor-pointer font-semibold text-[#596329]">Tetapkan Jadwal</summary>
-                                            <p class="mt-2 text-[10px] text-gray-500">
-                                                Jadwal ditetapkan SEK Prodi pada sistem eksternal. Masukkan informasinya di sini agar tampil di SIMTA.
-                                            </p>
-                                            <form action="{{ route('prodi.jadwal.tetapkan', $item) }}" method="POST" class="mt-3 space-y-2">
-                                                @csrf
-                                                @method('PUT')
-                                                <input type="hidden" name="return_to" value="{{ $jenis }}">
-                                                <label class="block text-[11px] font-semibold">
-                                                    Waktu
-                                                    <input type="datetime-local" name="waktu" required min="{{ now()->format('Y-m-d\TH:i') }}"
-                                                           value="{{ old('waktu', $item->waktu?->format('Y-m-d\TH:i')) }}"
-                                                           class="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 font-normal">
-                                                </label>
-                                                <label class="block text-[11px] font-semibold">
-                                                    Lokasi
-                                                    <input type="text" name="lokasi" required maxlength="255" value="{{ old('lokasi', $item->lokasi) }}"
-                                                           class="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 font-normal">
-                                                </label>
-                                                <label class="block text-[11px] font-semibold">
-                                                    Tim Penguji
-                                                    <select name="dosen_penguji_ids[]" multiple required size="4"
-                                                            class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 font-normal">
-                                                        @foreach($dosen as $pengajar)
-                                                            <option value="{{ $pengajar->id }}" {{ $item->penguji->contains('id', $pengajar->id) ? 'selected' : '' }}>
-                                                                {{ $pengajar->name }}
-                                                            </option>
-                                                        @endforeach
-                                                    </select>
-                                                    <span class="mt-1 block font-normal text-gray-500">Pilih satu atau beberapa dosen.</span>
-                                                </label>
-                                                <button class="w-full rounded bg-[#841719] px-2 py-1.5 text-[11px] font-semibold text-white">Simpan Informasi Jadwal</button>
-                                            </form>
-                                        </details>
+                                        @if($jenis === 'sempro')
+                                            @if($item->penguji->isNotEmpty())
+                                                <a href="{{ route('prodi.sempro.penjadwalan', $item) }}"
+                                                   class="block rounded bg-[#841719] px-3 py-2 text-center font-semibold text-white">
+                                                    Jadwalkan Sempro
+                                                </a>
+                                            @endif
+                                            <details class="rounded border border-gray-200 p-2">
+                                                <summary class="cursor-pointer font-semibold text-[#596329]">
+                                                    {{ $item->penguji->isNotEmpty() ? 'Ubah Tim Penguji' : 'Tetapkan Dosen Penguji' }}
+                                                </summary>
+                                                <form action="{{ route('prodi.sempro.penguji', $item) }}" method="POST" class="mt-3 space-y-2">
+                                                    @csrf
+                                                    <label class="block text-[11px] font-semibold">
+                                                        Tim Penguji
+                                                        <select name="dosen_penguji_ids[]" multiple required size="4"
+                                                                class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 font-normal">
+                                                            @foreach($dosen as $pengajar)
+                                                                <option value="{{ $pengajar->id }}" {{ $item->penguji->contains('id', $pengajar->id) ? 'selected' : '' }}>
+                                                                    {{ $pengajar->name }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <span class="mt-1 block font-normal text-gray-500">Pilih satu atau beberapa dosen.</span>
+                                                    </label>
+                                                    <button class="w-full rounded bg-[#841719] px-2 py-1.5 text-[11px] font-semibold text-white">
+                                                        Tetapkan Penguji &amp; Lanjutkan
+                                                    </button>
+                                                </form>
+                                            </details>
+                                        @else
+                                            <details class="rounded border border-gray-200 p-2">
+                                                <summary class="cursor-pointer font-semibold text-[#596329]">Tetapkan Jadwal</summary>
+                                                <form action="{{ route('prodi.jadwal.tetapkan', $item) }}" method="POST" class="mt-3 space-y-2">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <input type="hidden" name="return_to" value="{{ $jenis }}">
+                                                    <label class="block text-[11px] font-semibold">
+                                                        Waktu
+                                                        <input type="datetime-local" name="waktu" required min="{{ now()->format('Y-m-d\TH:i') }}"
+                                                               value="{{ old('waktu', $item->waktu?->format('Y-m-d\TH:i')) }}"
+                                                               class="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 font-normal">
+                                                    </label>
+                                                    <label class="block text-[11px] font-semibold">
+                                                        Lokasi
+                                                        <input type="text" name="lokasi" required maxlength="255" value="{{ old('lokasi', $item->lokasi) }}"
+                                                               class="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 font-normal">
+                                                    </label>
+                                                    <label class="block text-[11px] font-semibold">
+                                                        Tim Penguji
+                                                        <select name="dosen_penguji_ids[]" multiple required size="4"
+                                                                class="mt-1 w-full rounded border border-gray-300 bg-white px-2 py-1.5 font-normal">
+                                                            @foreach($dosen as $pengajar)
+                                                                <option value="{{ $pengajar->id }}" {{ $item->penguji->contains('id', $pengajar->id) ? 'selected' : '' }}>
+                                                                    {{ $pengajar->name }}
+                                                                </option>
+                                                            @endforeach
+                                                        </select>
+                                                        <span class="mt-1 block font-normal text-gray-500">Pilih satu atau beberapa dosen.</span>
+                                                    </label>
+                                                    <button class="w-full rounded bg-[#841719] px-2 py-1.5 text-[11px] font-semibold text-white">Simpan Informasi Jadwal</button>
+                                                </form>
+                                            </details>
+                                        @endif
                                         <details class="rounded border border-gray-200 p-2">
                                             <summary class="cursor-pointer font-semibold text-red-700">Tolak Pendaftaran</summary>
                                             <form action="{{ route('prodi.jadwal.tolak', $item) }}" method="POST" class="mt-3 space-y-2">
@@ -137,6 +166,12 @@
                                             </form>
                                         </details>
                                     @elseif($item->status === 'terjadwal')
+                                        @if($jenis === 'sempro')
+                                            <a href="{{ route('prodi.sempro.penjadwalan', $item) }}"
+                                               class="block rounded border border-[#841719] px-3 py-2 text-center font-semibold text-[#841719]">
+                                                Ubah Jadwal Sempro
+                                            </a>
+                                        @endif
                                         @if($item->waktu && $item->waktu->isPast())
                                             <form action="{{ route('prodi.jadwal.selesai', $item) }}" method="POST">
                                                 @csrf

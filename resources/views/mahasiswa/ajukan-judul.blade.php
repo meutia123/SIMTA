@@ -11,7 +11,7 @@
     <div class="flex justify-between items-center">
         <div>
             <h2 class="text-xl font-bold text-gray-800">Ajukan Judul Tugas Akhir</h2>
-            <p class="text-sm text-gray-500 mt-1">Lengkapi formulir pengajuan judul tugas akhir Anda.</p>
+            <p class="text-sm text-gray-500 mt-1">Lengkapi formulir pengajuan judul. Pengajuan akan langsung diperiksa Prodi.</p>
         </div>
         <a href="{{ route('tugas-akhir') }}"
            class="bg-[#596329] text-white px-4 py-2 rounded-lg text-sm hover:bg-[#454e20]">
@@ -114,7 +114,7 @@
 
                     <button type="submit"
                         class="bg-[#841719] hover:bg-[#681315] text-white px-6 py-2.5 rounded-lg text-sm font-semibold">
-                        {{ $tugasAkhir?->status === 'Perlu Perbaikan' ? 'Kirim Ulang Perbaikan' : 'Kirim Pengajuan' }}
+                        {{ $tugasAkhir?->status === 'Perlu Perbaikan' ? 'Kirim Ulang Perbaikan' : 'Kirim Pengajuan ke Prodi' }}
                     </button>
                 </div>
 
@@ -145,6 +145,9 @@
                                 {{ $tugasAkhir->status ?? 'Belum Mengajukan' }}
                             </span>
                         </div>
+                        @if($tugasAkhir?->status === 'Menunggu')
+                            <p class="rounded-lg bg-yellow-50 p-3 text-xs text-yellow-800">Pengajuan judul sedang menunggu pemeriksaan Prodi.</p>
+                        @endif
                         @if($tugasAkhir?->catatan_prodi)
                             <div>
                                 <p class="text-gray-500 text-xs">Catatan Prodi</p>
@@ -164,7 +167,8 @@
                         <li>Isi topik penelitian dengan tepat.</li>
                         <li>Tuliskan deskripsi singkat penelitian.</li>
                         <li>Pilih tiga calon dosen pembimbing yang berbeda.</li>
-                        <li>Periksa kembali data sebelum mengirim pengajuan.</li>
+                        <li>Pengajuan judul langsung dikirim ke Prodi tanpa dokumen persyaratan.</li>
+                        <li>Dokumen persyaratan diunggah saat mendaftar Sempro atau Sidang untuk divalidasi TU.</li>
                     </ul>
                 </div>
 

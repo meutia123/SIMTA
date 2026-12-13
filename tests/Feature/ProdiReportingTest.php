@@ -15,15 +15,20 @@ class ProdiReportingTest extends TestCase
     public function test_prodi_can_monitor_progress_report_results_and_lecturer_involvement(): void
     {
         $prodi = User::factory()->create(['role' => 'prodi']);
-        $student = User::factory()->create(['role' => 'mahasiswa', 'name' => 'Mahasiswa Laporan']);
+        $student = User::factory()->create([
+            'role' => 'mahasiswa',
+            'name' => 'Mahasiswa Laporan',
+            'angkatan' => 2024,
+        ]);
         $advisor = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Laporan']);
+        $secondAdvisor = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Kedua']);
         $task = TugasAkhir::create([
             'user_id' => $student->id,
             'judul' => 'Sistem Informasi Akademik',
             'topik' => 'Sistem Informasi',
             'status' => 'Disetujui',
             'dosen_pembimbing_1' => $advisor->id,
-            'dosen_pembimbing_2' => User::factory()->create(['role' => 'dosen'])->id,
+            'dosen_pembimbing_2' => $secondAdvisor->id,
         ]);
         $sempro = Jadwal::create([
             'user_id' => $student->id,
@@ -35,6 +40,16 @@ class ProdiReportingTest extends TestCase
             'hasil' => 'Lulus',
         ]);
         $sempro->penguji()->attach($advisor->id);
+        Jadwal::create([
+            'user_id' => $student->id,
+            'tugas_akhir_id' => $task->id,
+            'jenis' => 'sidang',
+            'waktu' => now()->subDay(),
+            'status' => 'selesai',
+            'nilai' => 90,
+            'hasil' => 'Lulus',
+            'dosen_penguji' => $advisor->name . ' / ' . $secondAdvisor->name,
+        ]);
         $otherStudent = User::factory()->create(['role' => 'mahasiswa', 'name' => 'Mahasiswa Periode Lain']);
         $otherTask = TugasAkhir::create([
             'user_id' => $otherStudent->id,
@@ -54,14 +69,16 @@ class ProdiReportingTest extends TestCase
             ->get(route('prodi.progres-mahasiswa', ['q' => 'Mahasiswa Laporan']))
             ->assertOk()
             ->assertSee('Mahasiswa Laporan')
-            ->assertSee('80%');
+            ->assertSee('100%');
 
         $this->get(route('prodi.laporan'))
             ->assertOk()
             ->assertSee('Lulus Sempro')
             ->assertSee('Lulus Sidang')
             ->assertSee('Unduh Laporan')
-            ->assertSee('Wisuda');
+            ->assertSee('Wisuda')
+            ->assertSee('Angkatan 2024')
+            ->assertSee('1/1 (100%)');
 
         $export = $this->get(route('prodi.laporan.export'));
         $export->assertDownload('laporan-progres-tugas-akhir-' . now()->subDay()->format('Y-m') . '.csv');
@@ -72,6 +89,14 @@ class ProdiReportingTest extends TestCase
             ->assertOk()
             ->assertSee('Dosen Laporan')
             ->assertSee('Penguji Sempro')
+            ->assertSee('Pembimbing 1')
+            ->assertSee('Pembimbing 2')
             ->assertSee('Wisuda');
+
+        $involvementExport = $this->get(route('prodi.rekap-dosen.export', [
+            'periode' => now()->subDay()->format('Y-m'),
+        ]))->assertDownload('rekap-keterlibatan-dosen-' . now()->subDay()->format('Y-m') . '.csv');
+        $this->assertStringContainsString('"Dosen Laporan",1,0,1,1', $involvementExport->streamedContent());
+        $this->assertStringContainsString('"Dosen Kedua",0,1,0,1', $involvementExport->streamedContent());
     }
 }

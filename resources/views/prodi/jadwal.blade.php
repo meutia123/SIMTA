@@ -92,22 +92,35 @@
 
                 @if(!in_array($item->status, ['ditolak', 'selesai'], true))
                     <div class="space-y-3">
-                        <form action="{{ route('prodi.jadwal.tetapkan', $item) }}" method="POST"
-                            class="grid gap-2 sm:grid-cols-2">
-                            @csrf
-                            @method('PUT')
-                            <label class="text-xs font-semibold sm:col-span-2">Tetapkan / Perbarui Jadwal</label>
-                            <input type="datetime-local" name="waktu" required min="{{ now()->format('Y-m-d\TH:i') }}"
-                                value="{{ old('waktu', $item->waktu?->format('Y-m-d\TH:i')) }}"
-                                class="rounded-md border border-gray-300 px-3 py-2 text-sm">
-                            <input type="text" name="lokasi" required maxlength="255" value="{{ old('lokasi', $item->lokasi) }}"
-                                placeholder="Lokasi" class="rounded-md border border-gray-300 px-3 py-2 text-sm">
-                            <input type="text" name="dosen_penguji" required maxlength="255" value="{{ old('dosen_penguji', $item->dosen_penguji) }}"
-                                placeholder="Dosen / Penguji" class="rounded-md border border-gray-300 px-3 py-2 text-sm sm:col-span-2">
-                            <button type="submit" class="rounded-md bg-[#841719] px-4 py-2 text-sm font-semibold text-white sm:col-span-2">
-                                {{ $item->status === 'terjadwal' ? 'Simpan Perubahan' : 'Tetapkan Jadwal' }}
-                            </button>
-                        </form>
+                        @if($item->jenis === 'sempro')
+                            @if($item->status === 'menunggu' && $item->penguji->isEmpty())
+                                <a href="{{ route('prodi.sempro') }}" class="inline-flex rounded-md bg-[#841719] px-4 py-2 text-sm font-semibold text-white">
+                                    Tetapkan Penguji di Kelola Sempro
+                                </a>
+                            @else
+                                <a href="{{ route('prodi.sempro.penjadwalan', $item) }}"
+                                   class="inline-flex rounded-md bg-[#841719] px-4 py-2 text-sm font-semibold text-white">
+                                    {{ $item->status === 'terjadwal' ? 'Ubah Jadwal Sempro' : 'Jadwalkan Sempro' }}
+                                </a>
+                            @endif
+                        @else
+                            <form action="{{ route('prodi.jadwal.tetapkan', $item) }}" method="POST"
+                                class="grid gap-2 sm:grid-cols-2">
+                                @csrf
+                                @method('PUT')
+                                <label class="text-xs font-semibold sm:col-span-2">Tetapkan / Perbarui Jadwal</label>
+                                <input type="datetime-local" name="waktu" required min="{{ now()->format('Y-m-d\TH:i') }}"
+                                    value="{{ old('waktu', $item->waktu?->format('Y-m-d\TH:i')) }}"
+                                    class="rounded-md border border-gray-300 px-3 py-2 text-sm">
+                                <input type="text" name="lokasi" required maxlength="255" value="{{ old('lokasi', $item->lokasi) }}"
+                                    placeholder="Lokasi" class="rounded-md border border-gray-300 px-3 py-2 text-sm">
+                                <input type="text" name="dosen_penguji" required maxlength="255" value="{{ old('dosen_penguji', $item->dosen_penguji) }}"
+                                    placeholder="Dosen / Penguji" class="rounded-md border border-gray-300 px-3 py-2 text-sm sm:col-span-2">
+                                <button type="submit" class="rounded-md bg-[#841719] px-4 py-2 text-sm font-semibold text-white sm:col-span-2">
+                                    {{ $item->status === 'terjadwal' ? 'Simpan Perubahan' : 'Tetapkan Jadwal' }}
+                                </button>
+                            </form>
+                        @endif
 
                         @if($item->status === 'menunggu')
                             <form action="{{ route('prodi.jadwal.tolak', $item) }}" method="POST" class="flex flex-wrap gap-2">

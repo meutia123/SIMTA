@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Auth;
 
 class TuSuratKeputusanController extends Controller
 {
@@ -23,13 +24,16 @@ class TuSuratKeputusanController extends Controller
             'latestRequests' => $requests->take(6),
             'pendingRequests' => $pending->take(4),
             'documentCount' => Document::count(),
+            'examValidationCount' => Jadwal::whereIn('jenis', ['sempro', 'sidang'])
+                ->where('status', 'menunggu_validasi_tu')
+                ->count(),
         ]);
     }
 
     public function index(Request $request)
     {
         $filters = $request->validate([
-            'jenis' => 'nullable|in:semua,pembimbing,penguji',
+            'jenis' => 'nullable|in:semua,pembimbing,penguji,berita_acara',
             'status' => 'nullable|in:semua,perlu,terbit',
             'q' => 'nullable|string|max:255',
         ]);
@@ -37,8 +41,10 @@ class TuSuratKeputusanController extends Controller
         $allRequests = $this->requests();
         $requests = $allRequests;
 
-        if (($filters['jenis'] ?? 'semua') !== 'semua') {
+        if (in_array($filters['jenis'] ?? 'semua', ['pembimbing', 'penguji'], true)) {
             $requests = $requests->where('jenis', $filters['jenis']);
+        } elseif (($filters['jenis'] ?? 'semua') === 'berita_acara') {
+            $requests = collect();
         }
 
         $statisticsRequests = ($filters['jenis'] ?? 'semua') === 'semua'
@@ -57,8 +63,30 @@ class TuSuratKeputusanController extends Controller
             );
         }
 
-        return view('tu.administrasi-sk', [
+        $beritaAcaraSidang = Jadwal::with([
+            'mahasiswa',
+            'tugasAkhir',
+            'documents' => fn ($query) => $query->where('nama_dokumen', 'Berita Acara Sidang'),
+        ])
+            ->where('jenis', 'sidang')
+            ->where('status', 'selesai')
+            ->when(!empty($filters['q']), function ($query) use ($filters) {
+                $search = trim($filters['q']);
+                $query->where(function ($query) use ($search) {
+                    $query->whereHas('mahasiswa', function ($query) use ($search) {
+                        $query->where('name', 'like', '%'.$search.'%')
+                            ->orWhere('nim', 'like', '%'.$search.'%');
+                    })->orWhereHas('tugasAkhir', function ($query) use ($search) {
+                        $query->where('judul', 'like', '%'.$search.'%');
+                    });
+                });
+            })
+            ->latest('waktu')
+            ->get();
+
+        return view('tu.administrasi-dokumen', [
             'requests' => $requests->values(),
+            'beritaAcaraSidang' => $beritaAcaraSidang,
             'statistics' => $this->statistics($statisticsRequests),
             'filters' => [
                 'jenis' => $filters['jenis'] ?? 'semua',
@@ -68,13 +96,65 @@ class TuSuratKeputusanController extends Controller
         ]);
     }
 
+    public function storeBeritaAcara(Request $request, Jadwal $jadwal)
+    {
+        abort_unless($jadwal->jenis === 'sidang' && $jadwal->status === 'selesai', 404);
+
+        $validated = $request->validate([
+            'file_berita_acara' => 'required|file|mimes:pdf|max:10240',
+        ], [
+            'file_berita_acara.required' => 'Pilih file Berita Acara Sidang.',
+            'file_berita_acara.mimes' => 'Berita Acara Sidang harus berformat PDF.',
+            'file_berita_acara.max' => 'Ukuran Berita Acara Sidang maksimal 10 MB.',
+        ]);
+
+        $document = Document::where('jadwal_id', $jadwal->id)
+            ->where('nama_dokumen', 'Berita Acara Sidang')
+            ->first();
+        $file = $validated['file_berita_acara'];
+        $filePath = $file->store('berita-acara-sidang/'.$jadwal->user_id, 'public');
+
+        if ($filePath === false) {
+            throw new \RuntimeException('File Berita Acara Sidang gagal disimpan.');
+        }
+
+        $oldFilePath = $document?->file_path;
+        $document ??= new Document();
+        $document->fill([
+            'user_id' => $jadwal->user_id,
+            'uploaded_by' => Auth::id(),
+            'tugas_akhir_id' => $jadwal->tugas_akhir_id,
+            'jadwal_id' => $jadwal->id,
+            'nama_dokumen' => 'Berita Acara Sidang',
+            'jenis_dokumen' => 'Berita Acara',
+            'file_path' => $filePath,
+            'file_name' => basename(str_replace('\\', '/', $file->getClientOriginalName())),
+            'file_size' => $file->getSize(),
+            'mime_type' => $file->getMimeType(),
+            'status' => 'diverifikasi',
+            'catatan' => null,
+        ])->save();
+
+        if ($oldFilePath && Storage::disk('public')->exists($oldFilePath) && !Storage::disk('public')->delete($oldFilePath)) {
+            Log::warning('Old berita acara file could not be deleted after replacement.', ['path' => $oldFilePath]);
+        }
+
+        $jadwal->mahasiswa->notify(new MahasiswaNotification(
+            'Berita Acara Sidang telah tersedia dan dapat diunduh pada halaman Dokumen.',
+            route('dokumen')
+        ));
+
+        return redirect()->route('tu.administrasi-dokumen', ['jenis' => 'berita_acara'])
+            ->with('success', 'Berita Acara Sidang berhasil disimpan.');
+    }
+
     public function process(string $jenis, int $id)
     {
         $record = $this->findSource($jenis, $id);
         $fields = $this->fields($jenis);
 
         if ($record->{$fields['file']}) {
-            return redirect()->route('tu.administrasi-sk')
+            return redirect()->route('tu.administrasi-dokumen')
                 ->withErrors('SK ini sudah diterbitkan.');
         }
 
@@ -92,7 +172,7 @@ class TuSuratKeputusanController extends Controller
         $fields = $this->fields($jenis);
 
         if ($record->{$fields['file']}) {
-            return redirect()->route('tu.administrasi-sk')
+            return redirect()->route('tu.administrasi-dokumen')
                 ->withErrors('SK ini sudah diterbitkan.');
         }
 
@@ -131,7 +211,7 @@ class TuSuratKeputusanController extends Controller
             route('dokumen')
         ));
 
-        return redirect()->route('tu.administrasi-sk')->with('success', 'SK berhasil diterbitkan.');
+        return redirect()->route('tu.administrasi-dokumen')->with('success', 'SK berhasil diterbitkan.');
     }
 
     public function download(string $jenis, int $id)
@@ -147,6 +227,8 @@ class TuSuratKeputusanController extends Controller
 
         if ($role === 'mahasiswa') {
             $allowed = (int) $record->user_id === (int) $user->id;
+        } elseif ($role === 'prodi') {
+            $allowed = true;
         } elseif ($role === 'dosen') {
             $allowed = $record instanceof TugasAkhir
                 ? in_array((int) $user->id, [
@@ -169,8 +251,11 @@ class TuSuratKeputusanController extends Controller
 
         TugasAkhir::with('mahasiswa')
             ->where(function ($query) {
-                $query->where('status', 'Disetujui')
-                    ->orWhereNotNull('sk_pembimbing_file');
+                $query->where(function ($query) {
+                    $query->where('status', 'Disetujui')
+                        ->whereNotNull('dosen_pembimbing_1')
+                        ->whereNotNull('dosen_pembimbing_2');
+                })->orWhereNotNull('sk_pembimbing_file');
             })
             ->get()
             ->each(fn (TugasAkhir $record) => $requests->push($this->row($record, 'pembimbing')));
@@ -223,6 +308,8 @@ class TuSuratKeputusanController extends Controller
             return TugasAkhir::with('mahasiswa')
                 ->where(function ($query) {
                     $query->where('status', 'Disetujui')
+                        ->whereNotNull('dosen_pembimbing_1')
+                        ->whereNotNull('dosen_pembimbing_2')
                         ->orWhereNotNull('sk_pembimbing_file');
                 })
                 ->findOrFail($id);
