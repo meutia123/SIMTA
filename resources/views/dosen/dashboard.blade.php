@@ -5,6 +5,26 @@
 @section('page-description', 'Ringkasan mahasiswa dan jadwal Anda')
 
 @section('content')
+<style>
+    .dosen-dashboard-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(260px, 0.85fr);
+        gap: 1rem;
+        align-items: start;
+        width: 100%;
+    }
+
+    .dosen-dashboard-grid > * {
+        min-width: 0;
+    }
+
+    @media (max-width: 900px) {
+        .dosen-dashboard-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+</style>
+
 <div class="space-y-5">
     @if(session('success'))
         <div class="rounded-lg bg-green-100 p-4 text-sm text-green-700">{{ session('success') }}</div>
@@ -39,12 +59,12 @@
         @endforeach
     </section>
 
-    <div class="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(250px,0.8fr)]">
+    <div class="dosen-dashboard-grid">
         <section class="rounded-lg border border-gray-200 bg-white p-5">
             <div class="mb-4 flex items-center justify-between gap-3">
                 <div>
-                    <h2 class="font-bold text-gray-500">Mahasiswa Terbaru</h2>
-                    <p class="mt-1 text-xs text-gray-500">Mahasiswa bimbingan dan ujian yang melibatkan Anda.</p>
+                    <h2 class="font-bold text-gray-500">List Mahasiswa Bimbingan</h2>
+                    <p class="mt-1 text-xs text-gray-500">Daftar mahasiswa yang Anda bimbing.</p>
                 </div>
                 <a href="{{ route('dosen.mahasiswa') }}" class="text-xs font-semibold text-[#841719] hover:underline">Semua mahasiswa →</a>
             </div>
@@ -81,50 +101,28 @@
             </div>
         </section>
 
-        <div class="space-y-4">
-            <section class="rounded-lg border border-gray-300 bg-white p-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-bold">Jadwal Terdekat</h2>
-                    <a href="{{ route('dosen.jadwal') }}" class="text-xs font-semibold text-[#841719]">Lihat semua</a>
-                </div>
-                <div class="mt-3 divide-y divide-gray-200">
-                    @forelse($jadwalMendatang->take(3) as $item)
-                        <div class="flex gap-3 py-3">
-                            <div class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-md bg-indigo-100 text-[10px] text-indigo-700">
-                                <span>{{ $item->waktu?->format('d') ?? '-' }}</span>
-                                <span>{{ $item->waktu?->format('M') }}</span>
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-semibold">{{ $item->jenis === 'sidang' ? 'Sidang' : 'Sempro' }} - {{ $item->mahasiswa->name }}</p>
-                                <p class="mt-1 text-xs text-gray-500">{{ $item->waktu?->format('H.i') }} · {{ $item->lokasi ?? 'Lokasi belum tersedia' }}</p>
-                            </div>
+        <section class="rounded-lg border border-gray-300 bg-white p-4">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="font-bold">Jadwal Terdekat</h2>
+                <a href="{{ route('dosen.jadwal') }}" class="shrink-0 text-xs font-semibold text-[#841719]">Lihat semua</a>
+            </div>
+            <div class="mt-3 divide-y divide-gray-200">
+                @forelse($jadwalMendatang->take(3) as $item)
+                    <div class="flex gap-3 py-3">
+                        <div class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-md bg-indigo-100 text-[10px] text-indigo-700">
+                            <span>{{ $item->waktu?->format('d') ?? '-' }}</span>
+                            <span>{{ $item->waktu?->format('M') }}</span>
                         </div>
-                    @empty
-                        <p class="py-4 text-xs text-gray-500">Tidak ada jadwal mendatang.</p>
-                    @endforelse
-                </div>
-            </section>
-
-            <section class="rounded-lg border border-gray-300 bg-white p-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-bold">Pengumuman</h2>
-                    <a href="{{ route('dosen.dokumen') }}" class="text-xs font-semibold text-[#841719]">Dokumen</a>
-                </div>
-                <div class="mt-3 divide-y divide-gray-200">
-                    @forelse($pengumuman as $item)
-                        <div class="flex gap-3 py-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-purple-100 text-purple-700">♧</span>
-                            <div>
-                                <p class="text-xs font-semibold">{{ $item->judul }}</p>
-                                <p class="mt-1 text-xs text-gray-500">{{ $item->created_at->format('d M Y') }}</p>
-                            </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold">{{ $item->jenis === 'sidang' ? 'Sidang' : 'Sempro' }} - {{ $item->mahasiswa->name }}</p>
+                            <p class="mt-1 text-xs text-gray-500">{{ $item->waktu?->format('H.i') }} · {{ $item->lokasi ?? 'Lokasi belum tersedia' }}</p>
                         </div>
-                    @empty
-                        <p class="py-4 text-xs text-gray-500">Belum ada pengumuman.</p>
-                    @endforelse
-                </div>
-            </section>
-        </div>
+                    </div>
+                @empty
+                    <p class="py-4 text-xs text-gray-500">Tidak ada jadwal mendatang.</p>
+                @endforelse
+            </div>
+        </section>
     </div>
 
     @if($suratKeputusan->isNotEmpty())
