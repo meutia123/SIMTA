@@ -37,59 +37,10 @@
         </div>
     @endif
 
-    {{-- MENU FITUR (URUTAN: AJUKAN JUDUL -> DAFTAR SEMPRO -> DAFTAR SIDANG) --}}
-    <div class="bg-white rounded-xl border p-6">
-
-        <h3 class="text-lg font-bold mb-4">
-            Fitur Tugas Akhir
-        </h3>
-
-        <p class="text-sm text-gray-500 mb-6">
-            Ikuti urutan pengajuan tugas akhir dari yang pertama.
-        </p>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-            <a href="{{ route('tugas-akhir.ajukan-judul') }}"
-               class="block bg-green-700 text-white rounded-xl p-5 hover:bg-green-800 transition">
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-white bg-opacity-20 flex items-center justify-center font-bold">
-                        1
-                    </div>
-                    <div>
-                        <p class="font-semibold">Ajukan Judul</p>
-                        <p class="text-xs text-green-100">Pengajuan judul tugas akhir</p>
-                    </div>
-                </div>
-            </a>
-
-            <a href="{{ route('tugas-akhir.daftar-sempro') }}"
-               class="block border-2 border-green-700 text-green-700 rounded-xl p-5 hover:bg-green-50 transition">
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full border border-green-700 flex items-center justify-center font-bold text-green-700">
-                        2
-                    </div>
-                    <div>
-                        <p class="font-semibold">Daftar Sempro</p>
-                        <p class="text-xs text-green-600">Seminar proposal</p>
-                    </div>
-                </div>
-            </a>
-
-            <a href="{{ route('tugas-akhir.daftar-sidang') }}"
-               class="block border-2 border-green-700 text-green-700 rounded-xl p-5 hover:bg-green-50 transition">
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full border border-green-700 flex items-center justify-center font-bold text-green-700">
-                        3
-                    </div>
-                    <div>
-                        <p class="font-semibold">Daftar Sidang</p>
-                        <p class="text-xs text-green-600">Sidang tugas akhir</p>
-                    </div>
-                </div>
-            </a>
-
-        </div>
+    <div class="flex justify-end gap-2">
+        <a href="{{ route('tugas-akhir.ajukan-judul') }}" class="rounded-md bg-[#505a22] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#606b2d]">Ajukan Judul</a>
+        <a href="{{ route('tugas-akhir.daftar-sempro') }}" class="rounded-md bg-[#505a22] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#606b2d]">Daftar Sempro</a>
+        <a href="{{ route('tugas-akhir.daftar-sidang') }}" class="rounded-md bg-[#505a22] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#606b2d]">Daftar Sidang</a>
     </div>
 
     {{-- PROGRES TUGAS AKHIR --}}

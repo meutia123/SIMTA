@@ -6,11 +6,10 @@
     <title>@yield('title', 'SIMTA')</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-[#f7f7f4] text-gray-900">
-<div class="min-h-screen p-4 md:p-6">
-    <div class="flex min-h-[calc(100vh-48px)]">
+<body class="bg-[#f4f5ef] text-gray-900">
+<div class="min-h-screen md:flex">
         <!-- SIDEBAR -->
-        <aside class="w-40 md:w-[165px] bg-[#4b5420] text-white flex flex-col shrink-0 p-4">
+        <aside class="hidden w-[210px] shrink-0 flex-col bg-[#505a22] p-4 text-white md:sticky md:top-0 md:flex md:h-screen">
             <div class="flex items-center gap-2 mb-10 mt-1">
                 <div class="bg-[#841719] border border-white rounded w-9 h-8 flex items-center justify-center">
                     🎓
@@ -77,8 +76,8 @@
             </div>
         </aside>
         <!-- KONTEN -->
-        <div class="flex-1 min-w-0 flex flex-col bg-[#f7f7f4]">
-            <header class="bg-[#841719] text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div class="min-h-screen flex-1 min-w-0 flex flex-col bg-[#f4f5ef]">
+            <header class="sticky top-0 z-20 flex min-h-[76px] items-center justify-between gap-3 bg-[#841719] px-5 py-4 text-white shadow-sm">
                 <div>
                     <h2 class="font-bold text-sm">
                         @yield('page-label', 'Dashboard Dosen')

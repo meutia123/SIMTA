@@ -8,120 +8,63 @@
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
-<body class="bg-[#f7f7f4] text-gray-900">
-<div class="min-h-screen p-4 md:p-6">
-
-    <div class="flex min-h-[calc(100vh-48px)]">
-
-        <!-- SIDEBAR -->
-        <aside class="w-40 md:w-[165px] bg-[#4b5420] text-white flex flex-col shrink-0 p-4">
-
-            <div class="flex items-center gap-2 mb-10 mt-1">
-                <div class="bg-[#841719] border border-white rounded w-9 h-8 flex items-center justify-center">
-                    🎓
-                </div>
-                <div>
-                    <h1 class="font-bold text-sm">SIMTA</h1>
-                    <p class="text-[7px] text-gray-200">Sistem Informasi Tugas Akhir</p>
-                </div>
+<body class="min-h-screen bg-[#f4f5ef] text-slate-900">
+<div class="min-h-screen md:flex">
+    <aside id="studentSidebar" class="fixed inset-y-0 left-0 z-40 flex w-[210px] -translate-x-full flex-col bg-[#505a22] px-4 py-5 text-white shadow-xl transition-transform duration-200 md:sticky md:top-0 md:h-screen md:translate-x-0">
+        <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg border border-white/90 bg-[#841719]">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
             </div>
-
-            <nav class="space-y-3 text-[10px] font-semibold">
-
-                <a href="{{ route('dashboard') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('dashboard') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    🏠 Dashboard
-                </a>
-
-                <a href="{{ route('tugas-akhir') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('tugas-akhir*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    📄 Tugas Akhir
-                </a>
-
-                <a href="{{ route('dokumen') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('dokumen') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    📁 Dokumen
-                </a>
-
-                <a href="{{ route('jadwal') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('jadwal') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    ▣ Jadwal
-                </a>
-
-                <a href="{{ route('profil') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('profil') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    ♟ Profil
-                </a>
-
-            </nav>
-
-            <!-- IDENTITAS -->
-            <div class="mt-auto pt-6">
-                <div class="flex items-center gap-2 border border-[#737c3c] rounded-lg p-2">
-                    <div class="w-7 h-7 rounded-full bg-[#841719] flex items-center justify-center font-bold text-xs">
-                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
-                    </div>
-
-                    <div class="min-w-0 flex-1">
-                        <p class="text-[9px] font-bold">Mahasiswa</p>
-                        <p class="text-[8px] text-gray-200 truncate">
-                            Sistem Informasi
-                        </p>
-                    </div>
-
-                    <button type="button" id="btnLogout" title="Logout" aria-label="Logout"
-                        class="text-red-300 hover:text-white">
-                        ⇥
-                    </button>
-                </div>
-            </div>
-
-        </aside>
-
-        <!-- KONTEN -->
-        <div class="flex-1 min-w-0 flex flex-col bg-[#f7f7f4]">
-
-            <!-- HEADER MARUN -->
-            <header class="bg-[#841719] text-white px-5 py-4 flex items-center justify-between gap-3">
-                <div>
-                    <h2 class="font-bold text-sm">
-                        @yield('page-label', 'Dashboard')
-                    </h2>
-                    <p class="text-[9px] text-gray-200">
-                        @yield('page-description', 'Sistem Informasi Tugas Akhir')
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-4">
-                    <form action="{{ route('cari') }}" method="GET" role="search">
-                        <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari..."
-                            aria-label="Cari tugas akhir, dokumen, jadwal, atau pengumuman"
-                            class="hidden md:block bg-[#4b5420] text-white placeholder-gray-200 rounded px-4 py-2 text-xs w-48">
-                    </form>
-
-                    <a href="{{ route('notifikasi') }}" class="relative text-sm" aria-label="Notifikasi">
-                        🔔
-                        @php($unreadNotifications = Auth::user()->unreadNotifications()->count())
-                        @if($unreadNotifications > 0)
-                            <span class="absolute -right-2 -top-2 min-w-4 rounded-full bg-red-600 px-1 text-center text-[9px] text-white">
-                                {{ $unreadNotifications }}
-                            </span>
-                        @endif
-                    </a>
-
-                    <div class="w-6 h-6 rounded-full bg-[#a34a4b] flex items-center justify-center text-xs">
-                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
-                    </div>
-                </div>
-            </header>
-
-            <main class="flex-1 min-w-0 p-5">
-                @yield('content')
-            </main>
-
+            <div><h1 class="text-lg font-extrabold leading-tight">SIMTA</h1><p class="text-[9px] text-white/70">Sistem Informasi Tugas Akhir</p></div>
         </div>
+        <nav class="mt-10 space-y-2 text-sm font-semibold">
+            @foreach([
+                ['dashboard', 'Dashboard', '🏠'],
+                ['tugas-akhir', 'Tugas Akhir', '▤'],
+                ['dokumen', 'Dokumen', '▰'],
+                ['jadwal', 'Jadwal', '▣'],
+                ['profil', 'Profil', '●'],
+            ] as [$routeName, $label, $icon])
+                <a href="{{ route($routeName) }}" class="flex items-center gap-3 rounded-md px-3 py-3 {{ request()->routeIs($routeName === 'tugas-akhir' ? 'tugas-akhir*' : $routeName) ? 'border border-white/90 bg-[#841719]' : 'text-white/90 hover:bg-white/10' }}">
+                    <span class="flex h-5 w-5 items-center justify-center rounded bg-white/10 text-xs">{{ $icon }}</span>{{ $label }}
+                </a>
+            @endforeach
+        </nav>
+        <div class="mt-auto border-t border-white/20 pt-4">
+            <div class="flex items-center gap-3">
+                <a href="{{ route('profil') }}" class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#841719] text-sm font-bold">
+                    @if(Auth::user()->foto_path)<img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url(Auth::user()->foto_path) }}" alt="" class="h-full w-full object-cover">@else{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}@endif
+                </a>
+                <div class="min-w-0 flex-1"><p class="truncate text-xs font-bold">{{ Auth::user()->name }}</p><p class="text-[10px] text-white/70">Mahasiswa</p></div>
+                <button type="button" id="btnLogout" title="Logout" aria-label="Logout" class="text-white/70 hover:text-white">⇥</button>
+            </div>
+        </div>
+    </aside>
+    <div class="min-h-screen min-w-0 flex-1">
+        <header class="sticky top-0 z-30 flex min-h-[76px] items-center justify-between gap-3 bg-[#841719] px-4 text-white shadow-sm md:px-6">
+            <div class="flex items-center gap-3">
+                <button type="button" id="btnOpenStudentMenu" class="rounded-md border border-white/40 p-2 md:hidden" aria-label="Buka menu">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <div><h2 class="text-base font-bold md:text-lg">@yield('page-label', 'Dashboard')</h2><p class="text-[11px] text-white/75">@yield('page-description', 'Sistem Informasi Tugas Akhir')</p></div>
+            </div>
+            <div class="flex items-center gap-3">
+                <form action="{{ route('cari') }}" method="GET" role="search" class="hidden sm:block">
+                    <input type="search" name="q" value="{{ request('q') }}" placeholder="Cari..." aria-label="Cari" class="h-10 w-48 rounded-md border-0 bg-[#505a22] px-4 text-xs text-white placeholder:text-white/70 outline-none focus:ring-2 focus:ring-white/50">
+                </form>
+                <a href="{{ route('notifikasi') }}" class="relative flex h-9 w-9 items-center justify-center rounded-md bg-white/10" aria-label="Notifikasi">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+                    @php($unreadNotifications = Auth::user()->unreadNotifications()->count())@if($unreadNotifications > 0)<span class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px]">{{ $unreadNotifications }}</span>@endif
+                </a>
+                <a href="{{ route('profil') }}" class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#b54a4d] text-xs font-bold">
+                    @if(Auth::user()->foto_path)<img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url(Auth::user()->foto_path) }}" alt="" class="h-full w-full object-cover">@else{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}@endif
+                </a>
+            </div>
+        </header>
+        <main class="p-4 md:p-6">@yield('content')</main>
     </div>
 </div>
+<div id="sidebarBackdrop" class="fixed inset-0 z-30 hidden bg-black/40 md:hidden"></div>
 
 <div id="modalLogout" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 p-4"
     role="dialog" aria-modal="true" aria-labelledby="logoutTitle">
@@ -157,6 +100,20 @@
         const modal = document.getElementById('modalLogout');
         const openButton = document.getElementById('btnLogout');
         const cancelButton = document.getElementById('btnBatalLogout');
+        const menuButton = document.getElementById('btnOpenStudentMenu');
+        const sidebar = document.getElementById('studentSidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+
+        function closeMenu() {
+            sidebar.classList.add('-translate-x-full');
+            backdrop.classList.add('hidden');
+        }
+
+        menuButton.addEventListener('click', function() {
+            sidebar.classList.remove('-translate-x-full');
+            backdrop.classList.remove('hidden');
+        });
+        backdrop.addEventListener('click', closeMenu);
 
         function closeModal() {
             modal.classList.add('hidden');
