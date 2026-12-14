@@ -37,8 +37,23 @@
             <p class="mt-2 text-sm text-red-100">Pantau mahasiswa, jadwal Sempro dan Sidang, serta keterlibatanmu di sini.</p>
         </div>
         <a href="{{ route('dosen.mahasiswa') }}"
-           class="rounded-md bg-white px-5 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50">
-            ♧ &nbsp; Lihat Mahasiswa Saya
+           class="inline-flex w-full shrink-0 items-center justify-center gap-2.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#841719] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-red-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-white/70 focus:ring-offset-2 focus:ring-offset-[#841719] sm:w-auto">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="10" cy="7" r="4"/>
+                <path d="M20 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span>Lihat Mahasiswa Saya</span>
+            <svg class="h-4 w-4 opacity-60" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
         </a>
     </section>
 

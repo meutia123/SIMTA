@@ -3,88 +3,249 @@
 namespace App\Http\Controllers;
 
 use App\Models\Jadwal;
+use App\Models\JadwalPenilaian;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class DosenNilaiController extends Controller
 {
     public function edit(Jadwal $jadwal)
     {
         $this->ensureCanSubmit($jadwal);
-        $jadwal->load(['mahasiswa', 'tugasAkhir']);
+        $jadwal->load(['mahasiswa', 'tugasAkhir', 'penguji', 'penilaians.dosen']);
 
-        return view('dosen.nilai', ['jadwal' => $jadwal, 'readOnly' => false]);
+        return view('dosen.nilai', [
+            'jadwal' => $jadwal,
+            'readOnly' => false,
+            'roleFlags' => $this->roleFlags($jadwal),
+            'penilaianSaya' => $jadwal->penilaians->firstWhere('dosen_id', Auth::id()),
+        ]);
     }
 
     public function show(Jadwal $jadwal)
     {
         $this->ensureInvolvement($jadwal);
         abort_unless($jadwal->nilai !== null && $jadwal->hasil !== null, 404);
-        $jadwal->load(['mahasiswa', 'tugasAkhir']);
 
-        return view('dosen.nilai', ['jadwal' => $jadwal, 'readOnly' => true]);
+        $jadwal->load(['mahasiswa', 'tugasAkhir', 'penguji', 'penilaians.dosen']);
+
+        return view('dosen.nilai', [
+            'jadwal' => $jadwal,
+            'readOnly' => true,
+            'roleFlags' => $this->roleFlags($jadwal),
+            'penilaianSaya' => $jadwal->penilaians->firstWhere('dosen_id', Auth::id()),
+        ]);
     }
 
     public function store(Request $request, Jadwal $jadwal)
     {
         $this->ensureCanSubmit($jadwal);
-        $validated = $request->validate([
-            'nilai_presentasi' => 'required|numeric|min:0|max:100',
-            'nilai_naskah' => 'required|numeric|min:0|max:100',
-            'nilai_penguasaan' => 'required|numeric|min:0|max:100',
-            'hasil' => 'required|in:Lulus,Mengulang',
-        ]);
+        $jadwal->load(['tugasAkhir', 'penguji']);
+        $roleFlags = $this->roleFlags($jadwal);
+
+        abort_unless($roleFlags['penguji'] || $roleFlags['pembimbing'], 403);
+
+        $rules = [];
+        if ($roleFlags['penguji']) {
+            $rules += [
+                'nilai_sistematika' => 'required|numeric|min:0|max:100',
+                'nilai_konten' => 'required|numeric|min:0|max:100',
+                'nilai_presentasi' => 'required|numeric|min:0|max:100',
+            ];
+        }
+        if ($roleFlags['pembimbing']) {
+            $rules['nilai_pembimbing'] = 'required|numeric|min:0|max:100';
+        }
+
+        $validated = $request->validate($rules);
+        $data = [];
+
+        if ($roleFlags['penguji']) {
+            $data += [
+                'nilai_sistematika' => $validated['nilai_sistematika'],
+                'nilai_konten' => $validated['nilai_konten'],
+                'nilai_presentasi' => $validated['nilai_presentasi'],
+            ];
+        }
+        if ($roleFlags['pembimbing']) {
+            $data['nilai_pembimbing'] = $validated['nilai_pembimbing'];
+        }
+
+        $lengkap = DB::transaction(function () use ($jadwal, $data) {
+            JadwalPenilaian::updateOrCreate(
+                ['jadwal_id' => $jadwal->id, 'dosen_id' => Auth::id()],
+                $data
+            );
+
+            $jadwal->load(['tugasAkhir', 'penguji', 'penilaians']);
+
+            return $this->hitungDanSimpanNilaiAkhir($jadwal);
+        });
+
+        $pesan = $lengkap
+            ? 'Seluruh nilai penguji yang hadir dan pembimbing sudah terkumpul. Nilai akhir dikirim untuk menunggu validasi Prodi.'
+            : 'Penilaian Anda berhasil disimpan. Sistem masih menunggu penilaian dosen lain yang diperlukan.';
+
+        return redirect()->route('dosen.input-nilai')->with('success', $pesan);
+    }
+
+    private function hitungDanSimpanNilaiAkhir(Jadwal $jadwal): bool
+    {
+        $jadwal->loadMissing(['tugasAkhir', 'penguji', 'penilaians']);
+        $pengujiIds = $this->pengujiHadirIds($jadwal);
+
+        // Kedua pembimbing yang ditetapkan wajib mengisi komponen D.
+        $pembimbingIds = collect([
+            $jadwal->tugasAkhir?->dosen_pembimbing_1,
+            $jadwal->tugasAkhir?->dosen_pembimbing_2,
+        ])->filter()->map(fn ($id) => (int) $id)->unique()->values();
+
+        $penilaianByDosen = $jadwal->penilaians->keyBy('dosen_id');
+
+        $semuaPengujiSudahMenilai = $pengujiIds->isNotEmpty()
+            && $pengujiIds->every(function ($id) use ($penilaianByDosen) {
+                $penilaian = $penilaianByDosen->get($id);
+
+                return $penilaian
+                    && $penilaian->nilai_sistematika !== null
+                    && $penilaian->nilai_konten !== null
+                    && $penilaian->nilai_presentasi !== null;
+            });
+
+        $semuaPembimbingSudahMenilai = $pembimbingIds->isNotEmpty()
+            && $pembimbingIds->every(function ($id) use ($penilaianByDosen) {
+                $penilaian = $penilaianByDosen->get($id);
+
+                return $penilaian && $penilaian->nilai_pembimbing !== null;
+            });
+
+        if (! $semuaPengujiSudahMenilai || ! $semuaPembimbingSudahMenilai) {
+            $changes = [
+                'nilai' => null,
+                'hasil' => null,
+                'dosen_penilai_id' => null,
+            ];
+
+            if ($jadwal->status_validasi_nilai !== 'dikembalikan') {
+                $changes['status_validasi_nilai'] = null;
+                $changes['catatan_validasi_nilai'] = null;
+            }
+
+            $jadwal->update($changes);
+            return false;
+        }
+
+        $nilaiA = round($pengujiIds->map(
+            fn ($id) => (float) $penilaianByDosen->get($id)->nilai_sistematika
+        )->avg(), 2);
+        $nilaiB = round($pengujiIds->map(
+            fn ($id) => (float) $penilaianByDosen->get($id)->nilai_konten
+        )->avg(), 2);
+        $nilaiC = round($pengujiIds->map(
+            fn ($id) => (float) $penilaianByDosen->get($id)->nilai_presentasi
+        )->avg(), 2);
+        $nilaiD = round($pembimbingIds->map(
+            fn ($id) => (float) $penilaianByDosen->get($id)->nilai_pembimbing
+        )->avg(), 2);
+
+        $bobot = $jadwal->jenis === 'sempro'
+            ? ['A' => 30, 'B' => 35, 'C' => 15, 'D' => 20]
+            : ['A' => 15, 'B' => 50, 'C' => 15, 'D' => 20];
+
         $nilaiAkhir = round((
-            (float) $validated['nilai_presentasi']
-            + (float) $validated['nilai_naskah']
-            + (float) $validated['nilai_penguasaan']
-        ) / 3, 2);
+            $nilaiA * $bobot['A']
+            + $nilaiB * $bobot['B']
+            + $nilaiC * $bobot['C']
+            + $nilaiD * $bobot['D']
+        ) / 100, 2);
+
+        if ($jadwal->jenis === 'sempro') {
+            $hasil = $nilaiAkhir > 80
+                ? 'Diterima'
+                : ($nilaiAkhir >= 65 ? 'Diterima dengan Perbaikan' : 'Ditolak');
+        } else {
+            $hasil = $nilaiAkhir >= 85
+                ? 'A'
+                : ($nilaiAkhir >= 75 ? 'B' : 'Mengulang');
+        }
 
         $jadwal->update([
-            ...$validated,
             'nilai' => $nilaiAkhir,
-            'dosen_penilai_id' => Auth::id(),
+            'hasil' => $hasil,
+            'dosen_penilai_id' => null,
             'status_validasi_nilai' => 'menunggu_validasi',
             'catatan_validasi_nilai' => null,
         ]);
 
-        return redirect()->route('dosen.jadwal')->with(
-            'success',
-            'Nilai berhasil dikirim dan menunggu validasi Prodi.'
+        return true;
+    }
+
+    private function pengujiHadirIds(Jadwal $jadwal)
+    {
+        $jadwal->loadMissing('penguji');
+
+        if ($jadwal->penguji->isNotEmpty()) {
+            return $jadwal->penguji
+                ->filter(fn (User $dosen) => (bool) ($dosen->pivot->hadir ?? true))
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
+        }
+
+        // Kompatibilitas jadwal lama: nama dosen dipisahkan dengan "/" atau ";".
+        $namaPenguji = preg_split(
+            '/\s*(?:\/|;|\r?\n)\s*/u',
+            (string) $jadwal->dosen_penguji,
+            -1,
+            PREG_SPLIT_NO_EMPTY
         );
+
+        if (empty($namaPenguji)) {
+            return collect();
+        }
+
+        return User::where('role', 'dosen')
+            ->whereIn('name', array_map('trim', $namaPenguji))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+    }
+
+    private function roleFlags(Jadwal $jadwal): array
+    {
+        $dosen = Auth::user();
+
+        return [
+            'penguji' => $jadwal->isPenguji($dosen),
+            'pembimbing' => $jadwal->isPembimbing($dosen),
+        ];
     }
 
     private function ensureCanSubmit(Jadwal $jadwal): void
     {
         $this->ensureInvolvement($jadwal);
-
         abort_if($jadwal->nilaiTervalidasi(), 403);
         abort_if($jadwal->status_validasi_nilai === 'menunggu_validasi', 403);
-        abort_if(
-            $jadwal->status_validasi_nilai === 'dikembalikan'
-            && (int) $jadwal->dosen_penilai_id !== (int) Auth::id(),
-            403
-        );
     }
 
     private function ensureInvolvement(Jadwal $jadwal): void
     {
         abort_unless(
             in_array($jadwal->jenis, ['sempro', 'sidang'], true)
-            && $jadwal->status === 'selesai',
+                && $jadwal->status === 'selesai',
             404
         );
 
+        $jadwal->loadMissing(['tugasAkhir', 'penguji']);
         $dosen = Auth::user();
-        $isPembimbing = $jadwal->tugasAkhir()
-            ->where(function ($query) use ($dosen) {
-                $query->where('dosen_pembimbing_1', $dosen->id)
-                    ->orWhere('dosen_pembimbing_2', $dosen->id);
-            })
-            ->exists();
-        $isPenguji = $jadwal->penguji()->where('users.id', $dosen->id)->exists()
-            || $jadwal->dosen_penguji === $dosen->name;
 
-        abort_unless($isPembimbing || $isPenguji, 403);
+        abort_unless(
+            $jadwal->isPembimbing($dosen) || $jadwal->isPenguji($dosen),
+            403
+        );
     }
 }

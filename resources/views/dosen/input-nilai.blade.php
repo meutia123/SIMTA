@@ -7,7 +7,10 @@
 @section('content')
 <section class="rounded-xl border border-gray-200 bg-white p-5">
     <h1 class="text-lg font-bold">Input Nilai</h1>
-    <p class="mt-1 text-sm text-gray-500">Nilai ujian dapat dikirim setelah ujian ditandai selesai oleh Prodi.</p>
+    <p class="mt-1 text-sm text-gray-500">
+        Penguji yang hadir mengisi komponen A, B, dan C. Dosen pembimbing mengisi komponen D.
+        Nilai akhir dihitung setelah seluruh penilaian yang diperlukan terkumpul.
+    </p>
 
     <nav class="mt-5 flex flex-wrap gap-2" aria-label="Filter jenis ujian">
         @foreach(['semua' => 'Semua', 'sempro' => 'Sempro', 'sidang' => 'Sidang / Komprehensif'] as $value => $label)
@@ -22,8 +25,12 @@
         @endforeach
     </nav>
 
+    @if(session('success'))
+        <div class="mt-4 rounded-lg bg-green-100 p-3 text-sm text-green-700">{{ session('success') }}</div>
+    @endif
+
     <div class="mt-5 overflow-x-auto">
-        <table class="w-full min-w-[900px] text-left text-sm">
+        <table class="w-full min-w-[950px] text-left text-sm">
             <thead class="bg-[#f5f3fb] text-xs text-gray-700">
                 <tr>
                     <th class="p-3">No</th>
@@ -32,7 +39,7 @@
                     <th class="p-3">Tanggal</th>
                     <th class="p-3">Peran Saya</th>
                     <th class="p-3">Nilai Akhir</th>
-                    <th class="p-3">Status</th>
+                    <th class="p-3">Status Penilaian</th>
                     <th class="p-3">Aksi</th>
                 </tr>
             </thead>
@@ -40,7 +47,6 @@
                 @forelse($jadwal as $item)
                     @php
                         $status = $item->status_validasi_nilai;
-                        $isAssignedEvaluator = !$status || (int) $item->dosen_penilai_id === (int) Auth::id();
                     @endphp
                     <tr>
                         <td class="p-3">{{ $loop->iteration }}</td>
@@ -56,29 +62,39 @@
                         </td>
                         <td class="p-3">
                             @if($status === 'menunggu_validasi')
-                                <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Menunggu Validasi</span>
+                                <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Menunggu Validasi Prodi</span>
                             @elseif($status === 'dikembalikan')
                                 <span class="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">Dikembalikan</span>
                             @elseif($item->nilaiTervalidasi())
                                 <span class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">Tervalidasi</span>
+                            @elseif($item->sudah_input_saya)
+                                <span class="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">Sudah Input · Menunggu Penilaian Lain</span>
                             @else
-                                <span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">Belum Dinilai</span>
+                                <span class="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">Belum Input</span>
                             @endif
                         </td>
                         <td class="p-3">
                             @if($item->nilaiTervalidasi() || $status === 'menunggu_validasi')
-                                <a href="{{ route('dosen.nilai.show', $item) }}" class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50">Lihat</a>
-                            @elseif(!$isAssignedEvaluator)
-                                <span class="text-xs text-gray-500">Menunggu dosen penilai</span>
+                                <a href="{{ route('dosen.nilai.show', $item) }}"
+                                   class="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-semibold hover:bg-gray-50">Lihat</a>
                             @else
-                                <a href="{{ route('dosen.nilai', $item) }}" class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
-                                    {{ $status === 'dikembalikan' ? 'Ubah Nilai' : 'Input Nilai' }}
+                                <a href="{{ route('dosen.nilai', $item) }}"
+                                   class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">
+                                    @if($status === 'dikembalikan')
+                                        Perbaiki Nilai
+                                    @elseif($item->sudah_input_saya)
+                                        Ubah Penilaian
+                                    @else
+                                        Input Nilai
+                                    @endif
                                 </a>
                             @endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="p-8 text-center text-gray-500">Belum ada ujian selesai yang perlu dinilai.</td></tr>
+                    <tr>
+                        <td colspan="8" class="p-8 text-center text-gray-500">Belum ada ujian selesai yang perlu dinilai.</td>
+                    </tr>
                 @endforelse
             </tbody>
         </table>
@@ -86,6 +102,6 @@
 </section>
 
 <p class="mt-4 rounded-lg bg-[#f5f3fb] px-4 py-3 text-xs text-gray-500">
-    Nilai yang Anda kirim akan divalidasi oleh Prodi sebelum ditampilkan sebagai nilai resmi mahasiswa.
+    Nilai akhir akan dikirim ke Prodi untuk divalidasi setelah nilai seluruh penguji yang hadir dan dosen pembimbing terkumpul.
 </p>
 @endsection

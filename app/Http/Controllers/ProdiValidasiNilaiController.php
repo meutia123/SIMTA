@@ -6,6 +6,7 @@ use App\Models\Jadwal;
 use App\Notifications\MahasiswaNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProdiValidasiNilaiController extends Controller
 {
@@ -15,7 +16,10 @@ class ProdiValidasiNilaiController extends Controller
             'status' => 'nullable|in:semua,menunggu_validasi,tervalidasi,dikembalikan',
         ]);
         $status = $filters['status'] ?? 'semua';
-        $query = $this->gradeQuery()->with(['mahasiswa', 'tugasAkhir', 'dosenPenilai']);
+
+        $query = $this->gradeQuery()->with([
+            'mahasiswa', 'tugasAkhir', 'dosenPenilai', 'penilaians.dosen',
+        ]);
 
         if ($status === 'tervalidasi') {
             $query->where(function ($query) {
@@ -53,12 +57,19 @@ class ProdiValidasiNilaiController extends Controller
     {
         abort_unless(
             in_array($jadwal->jenis, ['sempro', 'sidang'], true)
-            && $jadwal->status === 'selesai'
-            && $jadwal->nilai !== null,
+                && $jadwal->status === 'selesai'
+                && ($jadwal->nilai !== null || $jadwal->status_validasi_nilai === 'dikembalikan'),
             404
         );
 
-        $jadwal->load(['mahasiswa', 'tugasAkhir', 'dosenPenilai']);
+        $jadwal->load([
+            'mahasiswa',
+            'tugasAkhir.dosenPembimbing1',
+            'tugasAkhir.dosenPembimbing2',
+            'dosenPenilai',
+            'penguji',
+            'penilaians.dosen',
+        ]);
 
         return view('prodi.periksa-nilai', compact('jadwal'));
     }
@@ -67,8 +78,10 @@ class ProdiValidasiNilaiController extends Controller
     {
         abort_unless(
             in_array($jadwal->jenis, ['sempro', 'sidang'], true)
-            && $jadwal->status === 'selesai'
-            && $jadwal->status_validasi_nilai === 'menunggu_validasi',
+                && $jadwal->status === 'selesai'
+                && $jadwal->status_validasi_nilai === 'menunggu_validasi'
+                && $jadwal->nilai !== null
+                && $jadwal->hasil !== null,
             403
         );
 
@@ -76,9 +89,12 @@ class ProdiValidasiNilaiController extends Controller
             'status_validasi_nilai' => 'tervalidasi',
             'catatan_validasi_nilai' => null,
         ]);
+
         $jadwal->mahasiswa->notify(new MahasiswaNotification(
             'Nilai ' . $this->examName($jadwal) . ' telah divalidasi Prodi.',
-            route($jadwal->jenis === 'sempro' ? 'tugas-akhir.daftar-sempro' : 'tugas-akhir.daftar-sidang')
+            route($jadwal->jenis === 'sempro'
+                ? 'tugas-akhir.daftar-sempro'
+                : 'tugas-akhir.daftar-sidang')
         ));
 
         return redirect()->route('prodi.validasi-nilai.show', $jadwal)
@@ -89,21 +105,35 @@ class ProdiValidasiNilaiController extends Controller
     {
         abort_unless(
             in_array($jadwal->jenis, ['sempro', 'sidang'], true)
-            && $jadwal->status === 'selesai'
-            && $jadwal->status_validasi_nilai === 'menunggu_validasi',
+                && $jadwal->status === 'selesai'
+                && $jadwal->status_validasi_nilai === 'menunggu_validasi',
             403
         );
+
         $validated = $request->validate([
             'catatan_validasi_nilai' => 'required|string|max:2000',
         ]);
 
-        $jadwal->update([
-            'status_validasi_nilai' => 'dikembalikan',
-            'catatan_validasi_nilai' => $validated['catatan_validasi_nilai'],
-        ]);
+        DB::transaction(function () use ($jadwal, $validated) {
+            // Seluruh dosen mengisi ulang komponen tanggung jawabnya.
+            $jadwal->penilaians()->update([
+                'nilai_sistematika' => null,
+                'nilai_konten' => null,
+                'nilai_presentasi' => null,
+                'nilai_pembimbing' => null,
+            ]);
+
+            $jadwal->update([
+                'nilai' => null,
+                'hasil' => null,
+                'dosen_penilai_id' => null,
+                'status_validasi_nilai' => 'dikembalikan',
+                'catatan_validasi_nilai' => $validated['catatan_validasi_nilai'],
+            ]);
+        });
 
         return redirect()->route('prodi.validasi-nilai.show', $jadwal)
-            ->with('success', 'Nilai dikembalikan kepada dosen penilai untuk diperbaiki.');
+            ->with('success', 'Nilai dikembalikan kepada seluruh dosen terkait untuk diperbaiki.');
     }
 
     private function examName(Jadwal $jadwal): string

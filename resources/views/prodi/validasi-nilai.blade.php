@@ -69,18 +69,15 @@
                                 <p class="mt-1 text-gray-500">{{ $item->tugasAkhir?->judul ?? '-' }}</p>
                             </td>
                             <td class="p-3">
-                                @if($item->dosenPenilai)
+                                @if($item->penilaians->isNotEmpty())
+                                    {{ $item->penilaians->pluck('dosen.name')->filter()->unique()->implode(', ') }}
+                                @elseif($item->dosenPenilai)
                                     {{ $item->dosenPenilai->name }}
-                                    <span class="text-gray-500">
-                                        ({{ (int) $item->tugasAkhir?->dosen_pembimbing_1 === (int) $item->dosen_penilai_id
-                                            ? 'Pembimbing 1'
-                                            : ((int) $item->tugasAkhir?->dosen_pembimbing_2 === (int) $item->dosen_penilai_id ? 'Pembimbing 2' : 'Penguji') }})
-                                    </span>
                                 @else
                                     -
                                 @endif
                             </td>
-                            <td class="p-3 font-semibold">{{ number_format((float) $item->nilai, 2) }}</td>
+                            <td class="p-3 font-semibold">{{ $item->nilai !== null ? number_format((float) $item->nilai, 2, ',', '.') : '-' }}</td>
                             <td class="p-3">
                                 <span class="rounded-full px-2.5 py-1 font-semibold {{ $statusClass }}">{{ $statusLabel }}</span>
                             </td>

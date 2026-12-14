@@ -55,10 +55,10 @@
         </div>
     @elseif(!$semproLulus)
         <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
-            Sempro terbaru harus selesai dan dinyatakan Lulus oleh Prodi sebelum mendaftar Sidang/Komprehensif.
+            Sempro terbaru harus selesai dan dinyatakan diterima oleh Prodi sebelum mendaftar Sidang/Komprehensif.
         </div>
     @elseif(!$adaPendaftaranAktif)
-        @if($sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasil === 'Mengulang')
+        @if($sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasilPerluMengulang())
             <div class="mb-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
                 Hasil ujian akhir terakhir perlu diulang. Anda dapat mendaftar kembali.
             </div>
@@ -66,7 +66,7 @@
         <form action="{{ route('tugas-akhir.daftar-sidang.store') }}" method="POST">
             @csrf
             <button type="submit" class="rounded-lg bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f1214]">
-                {{ $sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasil === 'Mengulang' ? 'Daftar Ulang Sidang/Komprehensif' : 'Ajukan Pendaftaran Sidang/Komprehensif' }}
+                {{ $sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasilPerluMengulang() ? 'Daftar Ulang Sidang/Komprehensif' : 'Ajukan Pendaftaran Sidang/Komprehensif' }}
             </button>
         </form>
     @endif
@@ -99,10 +99,10 @@
             </div>
 
             <div>
-                <div class="w-10 h-10 mx-auto rounded-full {{ $sempro->contains(fn ($item) => $item->status === 'selesai' && $item->nilaiTervalidasi() && $item->hasil === 'Lulus') ? 'bg-green-700 text-white' : 'bg-gray-300 text-black' }} flex items-center justify-center">
+                <div class="w-10 h-10 mx-auto rounded-full {{ $sempro->contains(fn ($item) => $item->status === 'selesai' && $item->nilaiTervalidasi() && $item->hasilLulus()) ? 'bg-green-700 text-white' : 'bg-gray-300 text-black' }} flex items-center justify-center">
                     3
                 </div>
-                <p class="mt-2 text-sm {{ $sempro->contains(fn ($item) => $item->status === 'selesai' && $item->nilaiTervalidasi() && $item->hasil === 'Lulus') ? 'font-semibold text-green-700' : 'text-gray-600' }}">
+                <p class="mt-2 text-sm {{ $sempro->contains(fn ($item) => $item->status === 'selesai' && $item->nilaiTervalidasi() && $item->hasilLulus()) ? 'font-semibold text-green-700' : 'text-gray-600' }}">
                     Seminar Proposal
                 </p>
             </div>
@@ -157,7 +157,7 @@
                                 </td>
                                 <td class="py-3 px-4">
                                     @if($item->nilaiTervalidasi())
-                                        <span class="font-semibold {{ $item->hasil === 'Lulus' ? 'text-green-700' : 'text-orange-700' }}">
+                                        <span class="font-semibold {{ $item->hasilLulus() ? 'text-green-700' : 'text-orange-700' }}">
                                             {{ $item->hasil }} ({{ rtrim(rtrim(number_format((float) $item->nilai, 2, '.', ''), '0'), '.') }})
                                         </span>
                                     @elseif($item->status_validasi_nilai === 'menunggu_validasi')
