@@ -33,16 +33,30 @@ class GradeValidationWorkflowTest extends TestCase
             'waktu' => now()->subDay(),
             'status' => 'selesai',
         ]);
-        $jadwal->penguji()->attach([$evaluator->id, $otherExaminer->id]);
+        $jadwal->penguji()->attach([
+            $evaluator->id => ['hadir' => true],
+            $otherExaminer->id => ['hadir' => true],
+        ]);
 
         $this->actingAs($evaluator)
             ->post(route('dosen.nilai.store', $jadwal), [
-                'nilai_presentasi' => 80,
-                'nilai_naskah' => 90,
-                'nilai_penguasaan' => 85,
-                'hasil' => 'Lulus',
+                'nilai_sistematika' => 80,
+                'nilai_konten' => 90,
+                'nilai_presentasi' => 85,
+                'nilai_pembimbing' => 70,
             ])
-            ->assertRedirect(route('dosen.jadwal'));
+            ->assertRedirect(route('dosen.input-nilai'));
+
+        $this->assertNull($jadwal->fresh()->nilai);
+
+        $this->actingAs($otherExaminer)
+            ->post(route('dosen.nilai.store', $jadwal), [
+                'nilai_sistematika' => 80,
+                'nilai_konten' => 90,
+                'nilai_presentasi' => 85,
+                'nilai_pembimbing' => 70,
+            ])
+            ->assertRedirect(route('dosen.input-nilai'));
 
         $this->actingAs($prodi)
             ->get(route('prodi.validasi-nilai', ['status' => 'menunggu_validasi']))
@@ -61,6 +75,8 @@ class GradeValidationWorkflowTest extends TestCase
 
         $this->get(route('prodi.validasi-nilai.show', $jadwal))
             ->assertOk()
+            ->assertSee('Lihat rubrik penilaian')
+            ->assertSee('C (0–74)')
             ->assertSee('Kembalikan ke Dosen')
             ->assertSee('Validasi Nilai')
             ->assertSee('Wajib diisi jika nilai dikembalikan');
@@ -77,19 +93,30 @@ class GradeValidationWorkflowTest extends TestCase
 
         $this->actingAs($otherExaminer)
             ->get(route('dosen.nilai', $jadwal))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSee('Penilaian Pembimbing');
 
         $this->actingAs($evaluator)
             ->get(route('dosen.nilai', $jadwal))
             ->assertOk()
             ->assertSee('Periksa kembali penilaian naskah.');
 
-        $this->post(route('dosen.nilai.store', $jadwal), [
-            'nilai_presentasi' => 82,
-            'nilai_naskah' => 92,
-            'nilai_penguasaan' => 86,
-            'hasil' => 'Lulus',
-        ])->assertRedirect(route('dosen.jadwal'));
+        $this->actingAs($otherExaminer)
+            ->post(route('dosen.nilai.store', $jadwal), [
+                'nilai_sistematika' => 80,
+                'nilai_konten' => 90,
+                'nilai_presentasi' => 85,
+                'nilai_pembimbing' => 70,
+            ])
+            ->assertRedirect(route('dosen.input-nilai'));
+
+        $this->actingAs($evaluator)
+            ->post(route('dosen.nilai.store', $jadwal), [
+            'nilai_sistematika' => 82,
+            'nilai_konten' => 92,
+            'nilai_presentasi' => 86,
+            'nilai_pembimbing' => 72,
+            ])->assertRedirect(route('dosen.input-nilai'));
 
         $this->assertSame('menunggu_validasi', $jadwal->fresh()->status_validasi_nilai);
         $this->assertNull($jadwal->fresh()->catatan_validasi_nilai);
@@ -114,7 +141,7 @@ class GradeValidationWorkflowTest extends TestCase
         $this->get(route('dosen.nilai.show', $jadwal))
             ->assertOk()
             ->assertSee('Detail Nilai')
-            ->assertSee('86,67');
+            ->assertSee('84,68');
     }
 
     public function test_progress_page_filters_by_stage_and_shows_completion_percentages(): void

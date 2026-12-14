@@ -114,7 +114,7 @@ class TugasAkhirController extends Controller
         $awaitingRepeatApproval = $latestSempro
             && $latestSempro->status === 'selesai'
             && $latestSempro->nilaiTervalidasi()
-            && $latestSempro->hasil === 'Mengulang'
+            && $latestSempro->hasilPerluMengulang()
             && !$latestSempro->sempro_repeat_approved_at;
 
         return view('mahasiswa.daftar-sempro', compact(
@@ -145,7 +145,7 @@ class TugasAkhirController extends Controller
         $latestSidang = $sidang->first();
         $semproLulus = $latestSempro?->status === 'selesai'
             && $latestSempro->nilaiTervalidasi()
-            && $latestSempro->hasil === 'Lulus';
+            && $latestSempro->hasilLulus();
         $adaPendaftaranAktif = $latestSidang && $this->examStillActive($latestSidang);
 
         return view('mahasiswa.daftar-sidang', compact('tugasAkhir', 'sidang', 'sempro', 'semproLulus', 'adaPendaftaranAktif'));
@@ -200,7 +200,7 @@ class TugasAkhirController extends Controller
                 !$latestSempro
                 || $latestSempro->status !== 'selesai'
                 || !$latestSempro->nilaiTervalidasi()
-                || $latestSempro->hasil !== 'Lulus'
+                || !$latestSempro->hasilLulus()
             ) {
                 return redirect()->route($route)->withErrors('Sempro terbaru harus selesai dan nilainya divalidasi Prodi dengan hasil Lulus sebelum mendaftar Sidang/Komprehensif.');
             }
@@ -214,7 +214,7 @@ class TugasAkhirController extends Controller
         $canRepeat = $latestExam
             && $latestExam->status === 'selesai'
             && $latestExam->nilaiTervalidasi()
-            && $latestExam->hasil === 'Mengulang';
+            && $latestExam->hasilPerluMengulang();
         $canResubmit = $latestExam?->status === 'perlu_perbaikan_berkas';
 
         if ($jenis === 'sempro' && $canRepeat && !$latestExam->sempro_repeat_approved_at) {
@@ -315,7 +315,7 @@ class TugasAkhirController extends Controller
         }
 
         return $jadwal->status === 'selesai'
-            && (!$jadwal->nilaiTervalidasi() || $jadwal->hasil !== 'Mengulang');
+            && (!$jadwal->nilaiTervalidasi() || !$jadwal->hasilPerluMengulang());
     }
 
     public function dokumen()

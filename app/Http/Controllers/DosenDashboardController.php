@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Document;
 use App\Models\Jadwal;
-use App\Models\Pengumuman;
 use App\Models\TugasAkhir;
 use App\Models\User;
 use App\Notifications\MahasiswaNotification;
@@ -23,18 +22,8 @@ class DosenDashboardController extends Controller
         $jadwalHariIni = $this->schedulesFor($dosen)
             ->whereDate('waktu', today())
             ->count();
-        $jadwalMendatang = $this->schedulesFor($dosen)
-            ->with(['mahasiswa', 'tugasAkhir', 'penguji'])
-            ->where('status', 'terjadwal')
-            ->where('waktu', '>=', now())
-            ->orderBy('waktu')
-            ->take(6)
-            ->get();
         $mahasiswaRows = $this->studentRows($dosen);
         $mahasiswaTerbaru = $mahasiswaRows->take(5);
-        $jadwalMendatang->each(function (Jadwal $jadwal) use ($dosen) {
-            $jadwal->peran_dosen = $this->scheduleRole($jadwal, $dosen);
-        });
         $suratPembimbing = $this->adviseesFor($dosen)
             ->with('mahasiswa')
             ->whereNotNull('sk_pembimbing_file')
@@ -61,10 +50,8 @@ class DosenDashboardController extends Controller
             'pengujiSempro' => $this->examinerSchedulesFor($dosen)->where('jenis', 'sempro')->count(),
             'pengujiSidang' => $this->examinerSchedulesFor($dosen)->where('jenis', 'sidang')->count(),
             'jadwalHariIni' => $jadwalHariIni,
-            'jadwalMendatang' => $jadwalMendatang,
             'mahasiswaTerbaru' => $mahasiswaTerbaru,
             'suratKeputusan' => $suratPembimbing->concat($suratPenguji),
-            'pengumuman' => Pengumuman::latest()->take(2)->get(),
         ]);
     }
 
@@ -139,7 +126,7 @@ class DosenDashboardController extends Controller
         $canApproveRepeatSempro = $sempro
             && $sempro->status === 'selesai'
             && $sempro->nilaiTervalidasi()
-            && $sempro->hasil === 'Mengulang'
+            && $sempro->hasilPerluMengulang()
             && !$sempro->sempro_repeat_approved_at
             && in_array((int) $dosen->id, [
                 (int) $tugasAkhir->dosen_pembimbing_1,
@@ -148,8 +135,8 @@ class DosenDashboardController extends Controller
         $steps = [
             ['label' => 'Pengajuan Judul', 'done' => true],
             ['label' => 'Penetapan Pembimbing', 'done' => (bool) ($tugasAkhir->dosen_pembimbing_1 && $tugasAkhir->dosen_pembimbing_2)],
-            ['label' => 'Sempro', 'done' => $sempro?->nilaiTervalidasi() && $sempro?->hasil === 'Lulus'],
-            ['label' => 'Sidang/Komprehensif', 'done' => $sidang?->nilaiTervalidasi() && $sidang?->hasil === 'Lulus'],
+            ['label' => 'Sempro', 'done' => $sempro?->nilaiTervalidasi() && $sempro?->hasilLulus()],
+            ['label' => 'Sidang/Komprehensif', 'done' => $sidang?->nilaiTervalidasi() && $sidang?->hasilLulus()],
         ];
         $suratKeputusan = collect();
         if (
@@ -196,7 +183,7 @@ class DosenDashboardController extends Controller
             && (int) $latestSemproId === (int) $jadwal->id
             && $jadwal->status === 'selesai'
             && $jadwal->nilaiTervalidasi()
-            && $jadwal->hasil === 'Mengulang'
+            && $jadwal->hasilPerluMengulang()
             && $jadwal->tugasAkhir,
             404
         );

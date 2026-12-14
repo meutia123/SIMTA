@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Notifications\MahasiswaNotification;
 use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ProdiJadwalController extends Controller
@@ -289,7 +291,28 @@ class ProdiJadwalController extends Controller
             return back()->withErrors('Jadwal hanya dapat ditandai selesai setelah waktu pelaksanaan.');
         }
 
-        $jadwal->update(['status' => 'selesai']);
+        $examinerIds = $jadwal->penguji()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
+        $validated = $request->validate([
+            'penguji_hadir' => $examinerIds
+                ? ['required', 'array', 'min:1']
+                : ['nullable', 'array'],
+            'penguji_hadir.*' => ['integer', 'distinct', Rule::in($examinerIds)],
+        ], [
+            'penguji_hadir.required' => 'Pilih setidaknya satu penguji yang hadir sebelum menyelesaikan ujian.',
+            'penguji_hadir.min' => 'Pilih setidaknya satu penguji yang hadir sebelum menyelesaikan ujian.',
+        ]);
+        $presentExaminerIds = array_map('intval', $validated['penguji_hadir'] ?? []);
+
+        DB::transaction(function () use ($jadwal, $examinerIds, $presentExaminerIds) {
+            if ($examinerIds) {
+                $attendance = collect($examinerIds)
+                    ->mapWithKeys(fn (int $id) => [$id => ['hadir' => in_array($id, $presentExaminerIds, true)]])
+                    ->all();
+                $jadwal->penguji()->sync($attendance);
+            }
+
+            $jadwal->update(['status' => 'selesai']);
+        });
         $jadwal->mahasiswa->notify(new MahasiswaNotification(
             'Jadwal ' . $jadwal->jenis . ' telah ditandai selesai.',
             route($jadwal->jenis === 'sempro' ? 'tugas-akhir.daftar-sempro' : ($jadwal->jenis === 'sidang' ? 'tugas-akhir.daftar-sidang' : 'jadwal'))

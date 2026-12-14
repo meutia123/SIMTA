@@ -243,7 +243,7 @@ class MahasiswaFeaturesTest extends TestCase
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sidang'))
             ->assertOk()
-            ->assertSee('Sempro terbaru harus selesai dan dinyatakan Lulus');
+            ->assertSee('Sempro terbaru harus selesai dan dinyatakan diterima');
         $this->actingAs($prodi)
             ->get(route('prodi.sempro.penjadwalan', $jadwal))
             ->assertRedirect(route('prodi.sempro'))
@@ -550,13 +550,14 @@ class MahasiswaFeaturesTest extends TestCase
         $student = User::factory()->create(['role' => 'mahasiswa']);
         $prodi = User::factory()->create(['role' => 'prodi']);
         $dosen = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Penilai']);
+        $advisorTwo = User::factory()->create(['role' => 'dosen']);
         $application = TugasAkhir::create([
             'user_id' => $student->id,
             'judul' => 'Analisis Sentimen',
             'topik' => 'Data Mining',
             'status' => 'Disetujui',
             'dosen_pembimbing_1' => $dosen->id,
-            'dosen_pembimbing_2' => User::factory()->create(['role' => 'dosen'])->id,
+            'dosen_pembimbing_2' => $advisorTwo->id,
         ]);
         $sempro = Jadwal::create([
             'user_id' => $student->id,
@@ -565,6 +566,7 @@ class MahasiswaFeaturesTest extends TestCase
             'waktu' => now()->subDay(),
             'status' => 'selesai',
         ]);
+        $sempro->penguji()->attach($dosen->id, ['hadir' => true]);
 
         $this->actingAs($prodi)
             ->get(route('prodi.sempro'))
@@ -574,30 +576,36 @@ class MahasiswaFeaturesTest extends TestCase
 
         $this->actingAs($dosen)
             ->post(route('dosen.nilai.store', $sempro), [
-                'nilai_presentasi' => 101,
-                'nilai_naskah' => 88,
-                'nilai_penguasaan' => 90,
-                'hasil' => 'Lulus',
-            ])
-            ->assertSessionHasErrors('nilai_presentasi');
+                'nilai_sistematika' => 101,
+                'nilai_konten' => 88,
+                'nilai_presentasi' => 90,
+                'nilai_pembimbing' => 80,
+            ])->assertSessionHasErrors('nilai_sistematika');
 
         $this->actingAs($dosen)
             ->post(route('dosen.nilai.store', $sempro), [
-                'nilai_presentasi' => 85,
-                'nilai_naskah' => 88,
-                'nilai_penguasaan' => 90,
-                'hasil' => 'Lulus',
+                'nilai_sistematika' => 85,
+                'nilai_konten' => 88,
+                'nilai_presentasi' => 90,
+                'nilai_pembimbing' => 80,
             ])
-            ->assertRedirect(route('dosen.jadwal'));
+            ->assertRedirect(route('dosen.input-nilai'));
+
+        $this->assertNull($sempro->fresh()->nilai);
+        $this->actingAs($advisorTwo)
+            ->post(route('dosen.nilai.store', $sempro), [
+                'nilai_pembimbing' => 80,
+            ])
+            ->assertRedirect(route('dosen.input-nilai'));
 
         $this->assertSame('menunggu_validasi', $sempro->fresh()->status_validasi_nilai);
-        $this->assertEquals(87.67, (float) $sempro->fresh()->nilai);
+        $this->assertEquals(86.25, (float) $sempro->fresh()->nilai);
 
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
             ->assertSee('Menunggu Validasi Prodi')
-            ->assertDontSee('87.67');
+            ->assertDontSee('86.25');
 
         $this->actingAs($prodi)
             ->get(route('prodi.validasi-nilai', ['status' => 'menunggu_validasi']))
@@ -608,19 +616,22 @@ class MahasiswaFeaturesTest extends TestCase
         $this->get(route('prodi.validasi-nilai.show', $sempro))
             ->assertOk()
             ->assertSee('Presentasi')
-            ->assertSee('85.00')
-            ->assertSee('88.00')
-            ->assertSee('90.00');
+            ->assertSee('Lihat rubrik penilaian')
+            ->assertSee('90,00')
+            ->assertSee('88,00')
+            ->assertSee('85,00');
 
         $this->patch(route('prodi.validasi-nilai.validate', $sempro))
             ->assertRedirect(route('prodi.validasi-nilai.show', $sempro));
 
         $this->assertSame('tervalidasi', $sempro->fresh()->status_validasi_nilai);
+        $this->assertSame('A', $sempro->fresh()->hasil);
+        $this->assertEquals(86.25, (float) $sempro->fresh()->nilai);
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
-            ->assertSee('Lulus')
-            ->assertSee('87.67');
+            ->assertSee('A')
+            ->assertSee('86.25');
     }
 
     public function test_prodi_cannot_create_a_sempro_schedule_without_a_student_registration(): void
@@ -677,14 +688,30 @@ class MahasiswaFeaturesTest extends TestCase
             'dosen_penguji' => 'Tim Penguji',
             'status' => 'terjadwal',
         ]);
-        $sempro->penguji()->attach($advisorOne->id);
+        $sempro->penguji()->attach([$advisorOne->id, $advisorTwo->id]);
 
         $this->actingAs($prodi)
             ->patch(route('prodi.jadwal.selesai', $sempro))
+            ->assertSessionHasErrors('penguji_hadir');
+        $this->assertSame('terjadwal', $sempro->fresh()->status);
+
+        $this->patch(route('prodi.jadwal.selesai', $sempro), [
+            'penguji_hadir' => [$advisorOne->id],
+        ])
             ->assertRedirect(route('prodi.jadwal'));
         $this->assertDatabaseHas('jadwals', [
             'id' => $sempro->id,
             'status' => 'selesai',
+        ]);
+        $this->assertDatabaseHas('jadwal_penguji', [
+            'jadwal_id' => $sempro->id,
+            'dosen_id' => $advisorOne->id,
+            'hadir' => true,
+        ]);
+        $this->assertDatabaseHas('jadwal_penguji', [
+            'jadwal_id' => $sempro->id,
+            'dosen_id' => $advisorTwo->id,
+            'hadir' => false,
         ]);
 
         $this->actingAs($student)
@@ -697,12 +724,21 @@ class MahasiswaFeaturesTest extends TestCase
 
         $this->actingAs($advisorOne)
             ->post(route('dosen.nilai.store', $sempro), [
-                'nilai_presentasi' => 80,
-                'nilai_naskah' => 80,
-                'nilai_penguasaan' => 80,
-                'hasil' => 'Lulus',
+                'nilai_sistematika' => 70,
+                'nilai_konten' => 70,
+                'nilai_presentasi' => 70,
+                'nilai_pembimbing' => 70,
             ])
-            ->assertRedirect(route('dosen.jadwal'));
+            ->assertRedirect(route('dosen.input-nilai'));
+
+        $this->actingAs($advisorTwo)
+            ->post(route('dosen.nilai.store', $sempro), [
+                'nilai_pembimbing' => 70,
+            ])
+            ->assertRedirect(route('dosen.input-nilai'));
+
+        $this->assertSame('C', $sempro->fresh()->hasil);
+        $this->assertTrue($sempro->fresh()->hasilLulus());
 
         $this->actingAs($student)
             ->post(route('tugas-akhir.daftar-sidang.store'))

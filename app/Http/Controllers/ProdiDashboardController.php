@@ -49,7 +49,7 @@ class ProdiDashboardController extends Controller
                 ->count('user_id'),
             'selesai' => Jadwal::where('jenis', 'sidang')
                 ->where('status', 'selesai')
-                ->where('hasil', 'Lulus')
+                ->whereIn('hasil', ['A', 'B', 'Lulus'])
                 ->where(function ($query) {
                     $query->where('status_validasi_nilai', 'tervalidasi')
                         ->orWhereNull('status_validasi_nilai');

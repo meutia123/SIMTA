@@ -74,7 +74,7 @@
                                 <td class="p-3">{{ $item->penguji->pluck('name')->implode(', ') ?: ($item->dosen_penguji ?? '-') }}</td>
                                 <td class="p-3">
                                     @if($item->nilaiTervalidasi())
-                                        <span class="font-semibold {{ $item->hasil === 'Lulus' ? 'text-green-700' : 'text-orange-700' }}">
+                                        <span class="font-semibold {{ $item->hasilLulus() ? 'text-green-700' : 'text-orange-700' }}">
                                             {{ $item->hasil }} ({{ rtrim(rtrim(number_format((float) $item->nilai, 2, '.', ''), '0'), '.') }})
                                         </span>
                                     @elseif($item->status_validasi_nilai === 'menunggu_validasi')
@@ -142,10 +142,26 @@
                                             ◷ Ubah Jadwal
                                         </a>
                                         @if($item->waktu && $item->waktu->isPast())
-                                            <form action="{{ route('prodi.jadwal.selesai', $item) }}" method="POST">
+                                            <form action="{{ route('prodi.jadwal.selesai', $item) }}" method="POST" class="space-y-2">
                                                 @csrf
                                                 @method('PATCH')
                                                 <input type="hidden" name="return_to" value="{{ $jenis }}">
+                                                @if($item->penguji->isNotEmpty())
+                                                    <div class="rounded border border-gray-200 bg-gray-50 p-2">
+                                                        <p class="mb-2 text-[11px] font-semibold text-gray-700">Konfirmasi penguji yang hadir</p>
+                                                        @foreach($item->penguji as $penguji)
+                                                            <label class="mb-1 flex items-center gap-2 text-[11px] font-normal">
+                                                                <input type="checkbox" name="penguji_hadir[]" value="{{ $penguji->id }}"
+                                                                       {{ ($penguji->pivot->hadir ?? true) ? 'checked' : '' }}
+                                                                       class="rounded border-gray-300">
+                                                                <span>{{ $penguji->name }}</span>
+                                                            </label>
+                                                        @endforeach
+                                                        <p class="mt-2 text-[10px] text-gray-500">Nilai A, B, dan C dihitung dari penguji yang ditandai hadir.</p>
+                                                    </div>
+                                                @else
+                                                    <p class="text-[10px] text-orange-700">Tim penguji belum terhubung dengan akun dosen. Periksa penetapan tim penguji.</p>
+                                                @endif
                                                 <button class="rounded bg-[#596329] px-3 py-1.5 font-semibold text-white">Tandai Selesai</button>
                                             </form>
                                         @else

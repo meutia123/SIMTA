@@ -76,8 +76,8 @@ class ProdiMonitoringController extends Controller
             'summary' => [
                 'total' => $rows->count(),
                 'disetujui' => $rows->where('tugasAkhir.status', 'Disetujui')->count(),
-                'sempro_lulus' => $rows->filter(fn (array $row) => $row['sempro']?->nilaiTervalidasi() && $row['sempro']?->hasil === 'Lulus')->count(),
-                'sidang_lulus' => $rows->filter(fn (array $row) => $row['sidang']?->nilaiTervalidasi() && $row['sidang']?->hasil === 'Lulus')->count(),
+                'sempro_lulus' => $rows->filter(fn (array $row) => $row['sempro']?->nilaiTervalidasi() && $row['sempro']?->hasilLulus())->count(),
+                'sidang_lulus' => $rows->filter(fn (array $row) => $row['sidang']?->nilaiTervalidasi() && $row['sidang']?->hasilLulus())->count(),
             ],
             'cohortCounts' => $cohortCounts,
             'periods' => $periods,
@@ -339,11 +339,11 @@ class ProdiMonitoringController extends Controller
             return ['tahap_key' => 'pembimbing', 'tahap' => 'Pembimbing', 'persentase' => 30];
         }
 
-        if (!$sempro->nilaiTervalidasi() || $sempro->hasil !== 'Lulus') {
+        if (!$sempro->nilaiTervalidasi() || !$sempro->hasilLulus()) {
             return ['tahap_key' => 'sempro', 'tahap' => 'Sempro', 'persentase' => 50];
         }
 
-        if (!$sidang || !$sidang->nilaiTervalidasi() || $sidang->hasil !== 'Lulus') {
+        if (!$sidang || !$sidang->nilaiTervalidasi() || !$sidang->hasilLulus()) {
             return ['tahap_key' => 'sidang', 'tahap' => 'Sidang', 'persentase' => 80];
         }
 
@@ -396,7 +396,7 @@ class ProdiMonitoringController extends Controller
             return 'Menunggu Hasil Sempro';
         }
 
-        if ($sempro->hasil === 'Mengulang') {
+        if ($sempro->hasilPerluMengulang()) {
             return 'Perlu Mengulang Sempro';
         }
 
@@ -428,6 +428,6 @@ class ProdiMonitoringController extends Controller
             return 'Menunggu Hasil Sidang/Komprehensif';
         }
 
-        return $sidang->hasil === 'Lulus' ? 'Selesai' : 'Perlu Mengulang Sidang/Komprehensif';
+        return $sidang->hasilLulus() ? 'Selesai' : 'Perlu Mengulang Sidang/Komprehensif';
     }
 }

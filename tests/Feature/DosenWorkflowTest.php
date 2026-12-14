@@ -41,7 +41,9 @@ class DosenWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Mahasiswa Bimbingan')
             ->assertSee('Sistem Informasi Perpustakaan')
-            ->assertSee('Jadwal Terdekat');
+            ->assertSee('Jadwal Hari Ini')
+            ->assertDontSee('Jadwal Terdekat')
+            ->assertDontSee('Pengumuman');
 
         $this->get(route('dosen.jadwal'))
             ->assertOk()

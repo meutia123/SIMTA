@@ -55,7 +55,7 @@
             Hasil Sempro terakhir belum lulus. Lanjutkan bimbingan dan minta persetujuan salah satu dosen pembimbing melalui SIMTA sebelum mendaftar ulang.
         </div>
     @elseif(!$adaPendaftaranAktif)
-        @if($sempro->first()?->nilaiTervalidasi() && $sempro->first()?->hasil === 'Mengulang')
+        @if($sempro->first()?->nilaiTervalidasi() && $sempro->first()?->hasilPerluMengulang())
             <div class="mb-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
                 Persetujuan pembimbing sudah tercatat. Anda dapat mendaftar ulang Sempro.
             </div>
@@ -85,7 +85,7 @@
                 @endforeach
             </div>
             <button type="submit" class="mt-4 rounded-lg bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f1214]">
-                {{ $sempro->first()?->status === 'perlu_perbaikan_berkas' ? 'Kirim Ulang Berkas ke TU' : ($sempro->first()?->nilaiTervalidasi() && $sempro->first()?->hasil === 'Mengulang' ? 'Daftar Ulang Sempro' : 'Ajukan Pendaftaran Sempro') }}
+                {{ $sempro->first()?->status === 'perlu_perbaikan_berkas' ? 'Kirim Ulang Berkas ke TU' : ($sempro->first()?->nilaiTervalidasi() && $sempro->first()?->hasilPerluMengulang() ? 'Daftar Ulang Sempro' : 'Ajukan Pendaftaran Sempro') }}
             </button>
         </form>
     @endif
@@ -214,7 +214,7 @@
                                 </td>
                                 <td class="py-3 px-4">
                                     @if($item->nilaiTervalidasi())
-                                        <span class="font-semibold {{ $item->hasil === 'Lulus' ? 'text-green-700' : 'text-orange-700' }}">
+                                        <span class="font-semibold {{ $item->hasilLulus() ? 'text-green-700' : 'text-orange-700' }}">
                                             {{ $item->hasil }} ({{ rtrim(rtrim(number_format((float) $item->nilai, 2, '.', ''), '0'), '.') }})
                                         </span>
                                     @elseif($item->status_validasi_nilai === 'menunggu_validasi')

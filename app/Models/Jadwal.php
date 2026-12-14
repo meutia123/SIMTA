@@ -9,6 +9,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Jadwal extends Model
 {
+    public const RUBRIC_WEIGHTS = [
+        'nilai_sistematika' => 15,
+        'nilai_konten' => 50,
+        'nilai_presentasi' => 15,
+        'nilai_pembimbing' => 20,
+    ];
+
     public const REQUIRED_EXAM_DOCUMENTS = [
         'formulir' => [
             'nama' => 'Formulir Pengajuan Judul',
@@ -85,7 +92,8 @@ class Jadwal extends Model
 
     public function penguji(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'jadwal_penguji', 'jadwal_id', 'dosen_id');
+        return $this->belongsToMany(User::class, 'jadwal_penguji', 'jadwal_id', 'dosen_id')
+            ->withPivot('hadir');
     }
 
     public function dosenPenilai(): BelongsTo
@@ -96,6 +104,82 @@ class Jadwal extends Model
     public function semproRepeatApprovedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sempro_repeat_approved_by');
+    }
+
+    public function penilaians(): HasMany
+    {
+        return $this->hasMany(JadwalPenilaian::class, 'jadwal_id');
+    }
+
+    public function isPembimbing(User $dosen): bool
+    {
+        $task = $this->relationLoaded('tugasAkhir')
+            ? $this->tugasAkhir
+            : $this->tugasAkhir()->first();
+
+        return $task !== null
+            && (
+                (int) $task->dosen_pembimbing_1 === (int) $dosen->id
+                || (int) $task->dosen_pembimbing_2 === (int) $dosen->id
+            );
+    }
+
+    public function isPenguji(User $dosen): bool
+    {
+        if ($this->relationLoaded('penguji')) {
+            if ($this->penguji->isNotEmpty()) {
+                $penguji = $this->penguji->firstWhere('id', $dosen->id);
+
+                return $penguji !== null && (bool) ($penguji->pivot->hadir ?? true);
+            }
+        } elseif ($this->penguji()->exists()) {
+            return $this->penguji()
+                ->where('users.id', $dosen->id)
+                ->wherePivot('hadir', true)
+                ->exists();
+        }
+
+        // Kompatibilitas jadwal lama yang menyimpan nama penguji sebagai teks.
+        // Nama dosen dapat mengandung koma; pemisahnya adalah "/" atau ";".
+        $namaPenguji = preg_split(
+            '/\s*(?:\/|;|\r?\n)\s*/u',
+            (string) $this->dosen_penguji,
+            -1,
+            PREG_SPLIT_NO_EMPTY
+        );
+
+        return collect($namaPenguji ?: [])->contains(
+            fn ($name) => mb_strtolower(trim($name)) === mb_strtolower($dosen->name)
+        );
+    }
+
+    public function hasilLulus(): bool
+    {
+        if ($this->jenis === 'sempro') {
+            return in_array($this->hasil, [
+                'A',
+                'B',
+                'C',
+                'Diterima',
+                'Diterima dengan Perbaikan',
+                'Lulus', // kompatibilitas nilai lama
+            ], true);
+        }
+
+        if ($this->jenis === 'sidang') {
+            return in_array($this->hasil, ['A', 'B', 'C', 'Lulus'], true);
+        }
+
+        return $this->hasil === 'Lulus';
+    }
+
+    public function hasilPerluMengulang(): bool
+    {
+        if ($this->jenis === 'sempro') {
+            return in_array($this->hasil, ['Ditolak', 'Mengulang'], true);
+        }
+
+        return $this->hasil === 'Mengulang';
     }
 
     public function nilaiTervalidasi(): bool

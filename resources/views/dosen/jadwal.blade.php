@@ -74,8 +74,6 @@
                                 <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Menunggu Validasi Prodi</span>
                             @elseif($item->nilaiTervalidasi())
                                 <span class="font-semibold text-green-700">Tervalidasi · {{ number_format((float) $item->nilai, 2) }}</span>
-                            @elseif($item->status_validasi_nilai === 'dikembalikan' && (int) $item->dosen_penilai_id !== (int) Auth::id())
-                                <span class="text-orange-700">Dikembalikan ke dosen penilai</span>
                             @else
                                 <a href="{{ route('dosen.nilai', $item) }}"
                                    class="inline-flex rounded bg-[#841719] px-3 py-1.5 font-semibold text-white">

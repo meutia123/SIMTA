@@ -17,8 +17,23 @@
             <p class="mt-2 text-sm text-red-100">Pantau mahasiswa, jadwal Sempro dan Sidang, serta keterlibatanmu di sini.</p>
         </div>
         <a href="{{ route('dosen.mahasiswa') }}"
-           class="rounded-md bg-white px-5 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50">
-            ♧ &nbsp; Lihat Mahasiswa Saya
+           class="inline-flex w-full shrink-0 items-center justify-center gap-2.5 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#841719] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-red-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-white/70 focus:ring-offset-2 focus:ring-offset-[#841719] sm:w-auto">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="10" cy="7" r="4"/>
+                <path d="M20 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span>Lihat Mahasiswa Saya</span>
+            <svg class="h-4 w-4 opacity-60" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"/>
+            </svg>
         </a>
     </section>
 
@@ -39,11 +54,10 @@
         @endforeach
     </section>
 
-    <div class="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(250px,0.8fr)]">
-        <section class="rounded-lg border border-gray-200 bg-white p-5">
+    <section class="rounded-lg border border-gray-200 bg-white p-5">
             <div class="mb-4 flex items-center justify-between gap-3">
                 <div>
-                    <h2 class="font-bold text-gray-500">Mahasiswa Terbaru</h2>
+                    <h2 class="font-bold text-gray-500">Mahasiswa Bimbingan dan Ujian</h2>
                     <p class="mt-1 text-xs text-gray-500">Mahasiswa bimbingan dan ujian yang melibatkan Anda.</p>
                 </div>
                 <a href="{{ route('dosen.mahasiswa') }}" class="text-xs font-semibold text-[#841719] hover:underline">Semua mahasiswa →</a>
@@ -79,53 +93,7 @@
                     </tbody>
                 </table>
             </div>
-        </section>
-
-        <div class="space-y-4">
-            <section class="rounded-lg border border-gray-300 bg-white p-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-bold">Jadwal Terdekat</h2>
-                    <a href="{{ route('dosen.jadwal') }}" class="text-xs font-semibold text-[#841719]">Lihat semua</a>
-                </div>
-                <div class="mt-3 divide-y divide-gray-200">
-                    @forelse($jadwalMendatang->take(3) as $item)
-                        <div class="flex gap-3 py-3">
-                            <div class="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-md bg-indigo-100 text-[10px] text-indigo-700">
-                                <span>{{ $item->waktu?->format('d') ?? '-' }}</span>
-                                <span>{{ $item->waktu?->format('M') }}</span>
-                            </div>
-                            <div class="min-w-0">
-                                <p class="text-xs font-semibold">{{ $item->jenis === 'sidang' ? 'Sidang' : 'Sempro' }} - {{ $item->mahasiswa->name }}</p>
-                                <p class="mt-1 text-xs text-gray-500">{{ $item->waktu?->format('H.i') }} · {{ $item->lokasi ?? 'Lokasi belum tersedia' }}</p>
-                            </div>
-                        </div>
-                    @empty
-                        <p class="py-4 text-xs text-gray-500">Tidak ada jadwal mendatang.</p>
-                    @endforelse
-                </div>
-            </section>
-
-            <section class="rounded-lg border border-gray-300 bg-white p-4">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-bold">Pengumuman</h2>
-                    <a href="{{ route('dosen.dokumen') }}" class="text-xs font-semibold text-[#841719]">Dokumen</a>
-                </div>
-                <div class="mt-3 divide-y divide-gray-200">
-                    @forelse($pengumuman as $item)
-                        <div class="flex gap-3 py-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-purple-100 text-purple-700">♧</span>
-                            <div>
-                                <p class="text-xs font-semibold">{{ $item->judul }}</p>
-                                <p class="mt-1 text-xs text-gray-500">{{ $item->created_at->format('d M Y') }}</p>
-                            </div>
-                        </div>
-                    @empty
-                        <p class="py-4 text-xs text-gray-500">Belum ada pengumuman.</p>
-                    @endforelse
-                </div>
-            </section>
-        </div>
-    </div>
+    </section>
 
     @if($suratKeputusan->isNotEmpty())
         <section class="rounded-lg border border-gray-200 bg-white p-5">
