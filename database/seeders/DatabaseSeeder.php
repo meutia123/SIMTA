@@ -86,6 +86,7 @@ class DatabaseSeeder extends Seeder
             ['difa@example.com', '2417020001', 'Difa Febi Ayu', 'Disetujui', 'Analisis Kepuasan Pengguna Sistem Akademik Berbasis Aplikasi Web', 'Analisis Sistem Informasi'],
             ['nadia@example.com', '2417020002', 'Nadia Putri', 'Menunggu', 'Aplikasi Kasir Berbasis Web untuk UMKM', 'Sistem Informasi'],
             ['meutia@example.com', '2417020003', 'Meutia Sandrina', 'Perlu Perbaikan', 'Sistem Pendukung Keputusan Penentuan Dosen Pembimbing', 'Sistem Pendukung Keputusan'],
+            ['elva@example.com', '2417020004', 'Elva Fitri', 'Menunggu', 'Sistem Informasi Pengelolaan Kegiatan Kelompok Mahasiswa Berbasis Web', 'Sistem Informasi'],
         ];
 
         foreach ($demoStudents as [$email, $nim, $name, $status, $judul, $topik]) {
@@ -200,7 +201,5 @@ class DatabaseSeeder extends Seeder
                 'user_id' => User::where('nim', 'PRODI001')->value('id'),
             ]
         );
-
-        $this->call(ElvaFitriDemoSeeder::class);
     }
 }

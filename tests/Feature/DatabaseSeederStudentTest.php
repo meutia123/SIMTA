@@ -4,21 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\TugasAkhir;
 use App\Models\User;
-use Database\Seeders\ElvaFitriDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-class ElvaFitriDemoSeederTest extends TestCase
+class DatabaseSeederStudentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_elva_fitri_is_added_as_an_idempotent_demo_student(): void
+    public function test_elva_fitri_is_seeded_with_the_other_demo_students(): void
     {
-        User::factory()->count(3)->create(['role' => 'dosen']);
-
-        $this->seed(ElvaFitriDemoSeeder::class);
-        $this->seed(ElvaFitriDemoSeeder::class);
+        $seeder = new \Database\Seeders\DatabaseSeeder();
+        $seeder->run();
+        $seeder->run();
 
         $student = User::where('email', 'elva@example.com')->firstOrFail();
 
