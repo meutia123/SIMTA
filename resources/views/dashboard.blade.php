@@ -56,13 +56,6 @@
                 'bg-[#ede4ff] text-[#7240c8]'
             ],
             [
-                'Pembimbing',
-                $tugasAkhir?->dosen_pembimbing_1 && $tugasAkhir?->dosen_pembimbing_2 ? 'Sudah Ditetapkan' : 'Menunggu Penetapan',
-                'tugas-akhir',
-                '♟',
-                'bg-[#ffe5d1] text-[#d66b18]'
-            ],
-            [
                 'Pendaftaran Sempro',
                 $tugasAkhir?->jadwals?->contains(fn ($item) => $item->jenis === 'sempro') ? 'Terdaftar' : 'Belum Mendaftar',
                 'tugas-akhir.daftar-sempro',
@@ -70,7 +63,7 @@
                 'bg-[#c9f3df] text-[#238d61]'
             ],
             [
-                'Pendaftaran Sidang/Komprehensif',
+                'Pendaftaran Sidang',
                 $tugasAkhir?->jadwals?->contains(fn ($item) => $item->jenis === 'sidang') ? 'Terdaftar' : 'Belum Mendaftar',
                 'tugas-akhir.daftar-sidang',
                 '🎓',
@@ -82,21 +75,6 @@
             </a>
         @endforeach
     </div>
-
-    <section class="rounded-lg border border-gray-200 bg-white p-5">
-        <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-sm font-bold">Pengumuman</h2>
-            <a href="{{ route('pengumuman') }}" class="text-xs font-bold text-[#841719]">Lihat semua pengumuman</a>
-        </div>
-        @forelse($pengumuman as $item)
-            <a href="{{ route('pengumuman') }}" class="block border-t border-gray-100 py-3 first:border-t-0">
-                <p class="text-sm font-semibold">{{ $item->judul }}</p>
-                <p class="mt-1 text-xs text-gray-500">{{ \Illuminate\Support\Str::limit($item->isi, 140) }}</p>
-            </a>
-        @empty
-            <p class="border-t border-gray-100 py-3 text-xs text-gray-500">Belum ada pengumuman.</p>
-        @endforelse
-    </section>
 
     <div class="hidden">
         <h2 data-testid="tugas-akhir-count">{{ $tugasAkhirCount }}</h2>

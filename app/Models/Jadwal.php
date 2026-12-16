@@ -33,10 +33,6 @@ class Jadwal extends Model
             'nama' => 'Transkrip Nilai',
             'jenis' => 'Akademik',
         ],
-        'kartu_bimbingan' => [
-            'nama' => 'Kartu Bimbingan',
-            'jenis' => 'Administrasi',
-        ],
     ];
 
     protected $fillable = [

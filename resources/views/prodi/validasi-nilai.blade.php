@@ -2,7 +2,7 @@
 
 @section('title', 'Validasi Nilai - SIMTA')
 @section('page-label', 'Validasi Nilai')
-@section('page-description', 'Periksa nilai Sempro dan Sidang/Komprehensif dari dosen')
+@section('page-description', 'Periksa nilai Sempro dan Sidang dari dosen')
 
 @section('content')
 <div class="space-y-5">
@@ -73,7 +73,7 @@
                         @endphp
                         <tr>
                             <td class="p-3">{{ $loop->iteration }}</td>
-                            <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</td>
+                            <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</td>
                             <td class="p-3">
                                 <p class="font-semibold">{{ $item->mahasiswa->name }}</p>
                             </td>

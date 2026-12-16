@@ -2,7 +2,7 @@
 
 @section('title', 'Rekap Keterlibatan Dosen - SIMTA')
 @section('page-label', 'Rekap Keterlibatan Dosen')
-@section('page-description', 'Rekap bimbingan dan keterlibatan sebagai penguji')
+@section('page-description', 'Rekap keterlibatan dosen sebagai penguji')
 
 @section('content')
 <div class="space-y-5">
@@ -56,7 +56,7 @@
                     <th class="p-3">Pembimbing 1</th>
                     <th class="p-3">Pembimbing 2</th>
                     <th class="p-3">Penguji Sempro</th>
-                    <th class="p-3">Penguji Sidang/Komprehensif</th>
+                    <th class="p-3">Penguji Sidang</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">

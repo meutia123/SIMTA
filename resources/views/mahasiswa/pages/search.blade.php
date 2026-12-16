@@ -43,16 +43,5 @@
         @endforelse
     </section>
 
-    <section class="rounded-xl border border-gray-200 bg-white p-5">
-        <h2 class="font-bold">Pengumuman</h2>
-        @forelse($pengumuman as $item)
-            <a href="{{ route('pengumuman') }}" class="mt-3 block rounded border-b border-gray-100 py-3 last:border-0">
-                <p class="font-semibold">{{ $item->judul }}</p>
-                <p class="text-sm text-gray-500">{{ \Illuminate\Support\Str::limit($item->isi, 140) }}</p>
-            </a>
-        @empty
-            <p class="mt-3 text-sm text-gray-500">Tidak ada hasil.</p>
-        @endforelse
-    </section>
 </div>
 @endsection

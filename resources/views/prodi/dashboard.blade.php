@@ -33,7 +33,7 @@
         </a>
         <a href="{{ route('prodi.rekap-dosen') }}" class="rounded-xl border border-gray-200 bg-white p-4 hover:border-[#841719]">
             <p class="font-semibold">Rekap Keterlibatan Dosen</p>
-            <p class="mt-1 text-xs text-gray-500">Jumlah bimbingan dan keterlibatan sebagai penguji.</p>
+            <p class="mt-1 text-xs text-gray-500">Jumlah keterlibatan dosen sebagai penguji.</p>
         </a>
     </section>
 

@@ -19,26 +19,6 @@
         </div>
     @endif
 
-    @if($canApproveRepeatSempro)
-        <section class="rounded-xl border border-orange-200 bg-orange-50 p-5">
-            <h2 class="font-bold text-orange-900">Persetujuan Daftar Ulang Sempro</h2>
-            <p class="mt-1 text-sm text-orange-800">
-                Mahasiswa belum lulus Sempro dan perlu melanjutkan bimbingan. Persetujuan salah satu pembimbing akan membuka pendaftaran ulang di SIMTA.
-            </p>
-            <form action="{{ route('dosen.sempro.persetujuan-ulang', $sempro) }}" method="POST" class="mt-4">
-                @csrf
-                @method('PATCH')
-                <button type="submit" class="rounded-lg bg-[#841719] px-4 py-2 text-sm font-semibold text-white hover:bg-[#681315]">
-                    Setujui Daftar Ulang Sempro
-                </button>
-            </form>
-        </section>
-    @elseif($sempro?->sempro_repeat_approved_at)
-        <section class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-            Persetujuan daftar ulang Sempro telah diberikan oleh {{ $sempro->semproRepeatApprovedBy?->name ?? 'dosen pembimbing' }}.
-        </section>
-    @endif
-
     <section class="rounded-xl border border-gray-200 bg-white p-5">
         <h1 class="font-bold">Progres Tugas Akhir</h1>
         <div class="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">

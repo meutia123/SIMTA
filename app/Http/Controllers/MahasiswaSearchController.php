@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Document;
 use App\Models\Jadwal;
-use App\Models\Pengumuman;
 use App\Models\TugasAkhir;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,11 +39,6 @@ class MahasiswaSearchController extends Controller
                     ->orWhere('dosen_penguji', 'like', $like);
             })->latest()->get();
 
-        $pengumuman = Pengumuman::where('judul', 'like', $like)
-            ->orWhere('isi', 'like', $like)
-            ->latest()
-            ->get();
-
-        return view('mahasiswa.pages.search', compact('query', 'tugasAkhir', 'documents', 'jadwal', 'pengumuman'));
+        return view('mahasiswa.pages.search', compact('query', 'tugasAkhir', 'documents', 'jadwal'));
     }
 }

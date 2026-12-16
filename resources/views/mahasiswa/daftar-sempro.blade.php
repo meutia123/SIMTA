@@ -50,10 +50,6 @@
         <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
             Pendaftaran Sempro tersedia setelah judul disetujui dan dua pembimbing ditetapkan. Status saat ini: {{ $tugasAkhir->status }}.
         </div>
-    @elseif($awaitingRepeatApproval)
-        <div class="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
-            Hasil Sempro terakhir belum lulus. Lanjutkan bimbingan dan minta persetujuan salah satu dosen pembimbing melalui SIMTA sebelum mendaftar ulang.
-        </div>
     @elseif(!$adaPendaftaranAktif)
         @if($sempro->first()?->nilaiTervalidasi() && $sempro->first()?->hasilPerluMengulang())
             <div class="mb-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
@@ -121,8 +117,8 @@
             <div class="rounded-lg bg-gray-50 p-4">
                 <h4 class="font-semibold text-[#841719]">Tindak Lanjut Hasil</h4>
                 <ul class="mt-2 list-disc space-y-2 pl-5 text-sm text-gray-700">
-                    <li>Jika lulus, daftarkan judul skripsi melalui SIAKAD dan lanjutkan penelitian serta bimbingan.</li>
-                    <li>Jika belum lulus, lanjutkan bimbingan. Pendaftaran ulang Sempro di SIMTA terbuka setelah salah satu dosen pembimbing menyetujui.</li>
+                    <li>Jika lulus, daftarkan judul skripsi melalui SIAKAD dan lanjutkan penelitian.</li>
+                    <li>Jika belum lulus, tinjau kembali hasil penilaian sebelum mendaftar ulang Sempro.</li>
                 </ul>
             </div>
         </div>

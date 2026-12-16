@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Jadwal;
-use App\Models\Pengumuman;
 use App\Models\TugasAkhir;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -189,17 +188,10 @@ class DatabaseSeeder extends Seeder
                     'lokasi' => 'Ruang Sidang',
                     'dosen_penguji' => 'Yaslinda Lizar, S.Si., M.Kom. / Novia Lestari, M.Kom',
                     'status' => 'terjadwal',
-                    'catatan' => 'Jadwal Sidang/Komprehensif terintegrasi dengan tugas akhir.',
+                    'catatan' => 'Jadwal Sidang terintegrasi dengan tugas akhir.',
                 ]
             );
         }
 
-        Pengumuman::firstOrCreate(
-            ['judul' => 'Pendaftaran Seminar Proposal Dibuka'],
-            [
-                'isi' => 'Mahasiswa dapat melengkapi persyaratan Seminar Proposal setelah judul disetujui dan pembimbing ditetapkan.',
-                'user_id' => User::where('nim', 'PRODI001')->value('id'),
-            ]
-        );
     }
 }

@@ -123,20 +123,11 @@ class DosenDashboardController extends Controller
         $roles = $this->taskRoles($tugasAkhir, $dosen);
         $sempro = $tugasAkhir->jadwals->where('jenis', 'sempro')->first();
         $sidang = $tugasAkhir->jadwals->where('jenis', 'sidang')->first();
-        $canApproveRepeatSempro = $sempro
-            && $sempro->status === 'selesai'
-            && $sempro->nilaiTervalidasi()
-            && $sempro->hasilPerluMengulang()
-            && !$sempro->sempro_repeat_approved_at
-            && in_array((int) $dosen->id, [
-                (int) $tugasAkhir->dosen_pembimbing_1,
-                (int) $tugasAkhir->dosen_pembimbing_2,
-            ], true);
         $steps = [
             ['label' => 'Pengajuan Judul', 'done' => true],
             ['label' => 'Penetapan Pembimbing', 'done' => (bool) ($tugasAkhir->dosen_pembimbing_1 && $tugasAkhir->dosen_pembimbing_2)],
             ['label' => 'Sempro', 'done' => $sempro?->nilaiTervalidasi() && $sempro?->hasilLulus()],
-            ['label' => 'Sidang/Komprehensif', 'done' => $sidang?->nilaiTervalidasi() && $sidang?->hasilLulus()],
+            ['label' => 'Sidang', 'done' => $sidang?->nilaiTervalidasi() && $sidang?->hasilLulus()],
         ];
         $suratKeputusan = collect();
         if (
@@ -152,7 +143,7 @@ class DosenDashboardController extends Controller
         foreach ($tugasAkhir->jadwals as $jadwal) {
             if ($jadwal->sk_tim_penguji_file && $jadwal->penguji->contains('id', $dosen->id)) {
                 $suratKeputusan->push([
-                    'label' => 'SK Tim Penguji - '.($jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro'),
+                    'label' => 'SK Tim Penguji - '.($jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro'),
                     'jenis' => 'penguji',
                     'id' => $jadwal->id,
                 ]);
@@ -164,50 +155,8 @@ class DosenDashboardController extends Controller
             'roles',
             'steps',
             'suratKeputusan',
-            'sempro',
-            'canApproveRepeatSempro'
+            'sempro'
         ));
-    }
-
-    public function approveSemproRepeat(Jadwal $jadwal)
-    {
-        $dosen = Auth::user();
-        $jadwal->loadMissing(['mahasiswa', 'tugasAkhir']);
-        $latestSemproId = Jadwal::where('user_id', $jadwal->user_id)
-            ->where('jenis', 'sempro')
-            ->latest()
-            ->value('id');
-
-        abort_unless(
-            $jadwal->jenis === 'sempro'
-            && (int) $latestSemproId === (int) $jadwal->id
-            && $jadwal->status === 'selesai'
-            && $jadwal->nilaiTervalidasi()
-            && $jadwal->hasilPerluMengulang()
-            && $jadwal->tugasAkhir,
-            404
-        );
-        abort_unless(in_array((int) $dosen->id, [
-            (int) $jadwal->tugasAkhir->dosen_pembimbing_1,
-            (int) $jadwal->tugasAkhir->dosen_pembimbing_2,
-        ], true), 403);
-
-        if ($jadwal->sempro_repeat_approved_at) {
-            return redirect()->route('dosen.mahasiswa.show', $jadwal->tugasAkhir)
-                ->with('success', 'Persetujuan daftar ulang Sempro sudah tercatat.');
-        }
-
-        $jadwal->update([
-            'sempro_repeat_approved_at' => now(),
-            'sempro_repeat_approved_by' => $dosen->id,
-        ]);
-        $jadwal->mahasiswa->notify(new MahasiswaNotification(
-            'Dosen pembimbing menyetujui pengajuan ulang Seminar Proposal. Anda dapat mendaftar ulang melalui SIMTA.',
-            route('tugas-akhir.daftar-sempro')
-        ));
-
-        return redirect()->route('dosen.mahasiswa.show', $jadwal->tugasAkhir)
-            ->with('success', 'Persetujuan daftar ulang Sempro berhasil dicatat.');
     }
 
     public function inputNilai(Request $request)

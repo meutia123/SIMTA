@@ -146,7 +146,7 @@
     <section id="berita-acara" class="overflow-hidden rounded-lg border border-gray-200 bg-white p-4">
         <div class="mb-4">
             <h2 class="text-sm font-bold">Berita Acara Sidang</h2>
-            <p class="mt-1 text-xs text-gray-500">Unggah atau perbarui berita acara setelah Sidang/Komprehensif selesai. Dokumen langsung tersedia di halaman Dokumen mahasiswa.</p>
+            <p class="mt-1 text-xs text-gray-500">Unggah atau perbarui berita acara setelah Sidang selesai. Dokumen langsung tersedia di halaman Dokumen mahasiswa.</p>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[900px] text-left text-xs">
@@ -196,7 +196,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="p-8 text-center text-gray-500">Belum ada Sidang/Komprehensif yang selesai.</td></tr>
+                        <tr><td colspan="5" class="p-8 text-center text-gray-500">Belum ada Sidang yang selesai.</td></tr>
                     @endforelse
                 </tbody>
             </table>

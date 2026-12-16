@@ -2,7 +2,7 @@
 @extends('layouts.app')
 
 @section('title', 'Daftar Sidang - SIMTA')
-@section('page-label', 'Daftar Sidang/Komprehensif')
+@section('page-label', 'Daftar Sidang')
 
 @section('content')
 
@@ -11,7 +11,7 @@
     {{-- HEADER --}}
     <div class="flex justify-between items-center flex-wrap gap-3">
         <h2 class="text-2xl font-bold">
-            Daftar Sidang/Komprehensif
+            Daftar Sidang
         </h2>
 
         <div class="flex gap-2 flex-wrap">
@@ -34,7 +34,7 @@
         </div>
     @endif
     <p class="text-xs text-gray-500">
-        Jadwal Sidang/Komprehensif ditetapkan SEK Prodi melalui sistem eksternal dan ditampilkan di SIMTA setelah informasinya tersedia.
+        Jadwal Sidang ditetapkan SEK Prodi melalui sistem eksternal dan ditampilkan di SIMTA setelah informasinya tersedia.
     </p>
     @if($errors->any())
         <div class="bg-red-100 text-red-700 p-4 rounded-lg">
@@ -51,11 +51,11 @@
         </div>
     @elseif($tugasAkhir->status !== 'Disetujui')
         <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
-            Pendaftaran Sidang/Komprehensif tersedia setelah judul disetujui dan dua pembimbing ditetapkan.
+            Pendaftaran Sidang tersedia setelah judul disetujui dan dua pembimbing ditetapkan.
         </div>
     @elseif(!$semproLulus)
         <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
-            Sempro terbaru harus selesai dan dinyatakan diterima oleh Prodi sebelum mendaftar Sidang/Komprehensif.
+            Sempro terbaru harus selesai dan dinyatakan diterima oleh Prodi sebelum mendaftar Sidang.
         </div>
     @elseif(!$adaPendaftaranAktif)
         @if($sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasilPerluMengulang())
@@ -76,7 +76,7 @@
         </p>
         <form action="{{ route('tugas-akhir.daftar-sidang.store') }}" method="POST" enctype="multipart/form-data" class="mt-4 rounded-xl border border-gray-200 bg-white p-5">
             @csrf
-            <h3 class="font-bold">Dokumen Persyaratan Sidang/Komprehensif</h3>
+            <h3 class="font-bold">Dokumen Persyaratan Sidang</h3>
             <p class="mt-1 text-xs text-gray-500">PDF, DOC, atau DOCX, maksimal 10 MB per dokumen.</p>
             <div class="mt-4 grid gap-3 md:grid-cols-2">
                 @foreach(\App\Models\Jadwal::REQUIRED_EXAM_DOCUMENTS as $key => $document)
@@ -88,7 +88,7 @@
                 @endforeach
             </div>
             <button type="submit" class="mt-4 rounded-lg bg-[#841719] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f1214]">
-                {{ $sidang->first()?->status === 'perlu_perbaikan_berkas' ? 'Kirim Ulang Berkas ke TU' : ($sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasilPerluMengulang() ? 'Daftar Ulang Sidang/Komprehensif' : 'Ajukan Pendaftaran Sidang/Komprehensif') }}
+                {{ $sidang->first()?->status === 'perlu_perbaikan_berkas' ? 'Kirim Ulang Berkas ke TU' : ($sidang->first()?->nilaiTervalidasi() && $sidang->first()?->hasilPerluMengulang() ? 'Daftar Ulang Sidang' : 'Ajukan Pendaftaran Sidang') }}
             </button>
         </form>
     @endif
@@ -134,7 +134,7 @@
                     4
                 </div>
                 <p class="mt-2 text-sm {{ $sidang->contains(fn ($item) => in_array($item->status, ['terjadwal', 'selesai'], true)) ? 'font-semibold text-green-700' : 'text-gray-600' }}">
-                    Sidang/Komprehensif
+                    Sidang
                 </p>
             </div>
 
@@ -145,7 +145,7 @@
     <div class="bg-white rounded-xl border p-6">
 
         <h3 class="text-lg font-bold mb-4">
-            Riwayat Sidang/Komprehensif
+            Riwayat Sidang
         </h3>
 
         @if($sidang->count() > 0)

@@ -2,7 +2,7 @@
 
 @section('title', 'SK & Dokumen - SIMTA')
 @section('page-label', 'SK & Dokumen')
-@section('page-description', 'Dokumen mahasiswa bimbingan dan ujian Anda')
+@section('page-description', 'Dokumen mahasiswa dan ujian Anda')
 
 @section('content')
 <div class="space-y-5">
@@ -48,7 +48,7 @@
 
     <section class="rounded-xl border border-gray-200 bg-white p-5">
         <h2 class="font-bold">Dokumen Mahasiswa</h2>
-        <p class="mt-1 text-sm text-gray-500">Dokumen hanya ditampilkan untuk mahasiswa yang menjadi bimbingan atau penugasan ujian Anda.</p>
+        <p class="mt-1 text-sm text-gray-500">Dokumen hanya ditampilkan untuk mahasiswa dalam penugasan ujian Anda.</p>
         <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[700px] text-left text-sm">
                 <thead class="bg-[#f5f3fb] text-xs text-gray-700">

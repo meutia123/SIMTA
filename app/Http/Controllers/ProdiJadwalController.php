@@ -14,20 +14,6 @@ use Illuminate\Validation\ValidationException;
 
 class ProdiJadwalController extends Controller
 {
-    public function index()
-    {
-        $jadwal = Jadwal::with(['mahasiswa', 'tugasAkhir', 'penguji'])
-            ->whereNotIn('status', ['menunggu_validasi_tu', 'perlu_perbaikan_berkas'])
-            ->latest()
-            ->get();
-        $mahasiswa = User::where('role', 'mahasiswa')
-            ->whereIn('id', TugasAkhir::select('user_id')->distinct())
-            ->orderBy('name')
-            ->get();
-
-        return view('prodi.jadwal', compact('jadwal', 'mahasiswa'));
-    }
-
     public function sempro(Request $request)
     {
         return $this->indexByJenis($request, 'sempro');
@@ -63,43 +49,10 @@ class ProdiJadwalController extends Controller
         $judul = $jenis === 'sempro' ? 'Kelola Sempro' : 'Kelola Sidang';
         $description = $jenis === 'sempro'
             ? 'Kelola pendaftaran, jadwal, dan hasil seminar proposal.'
-            : 'Kelola pendaftaran, jadwal, dan hasil Sidang/Komprehensif.';
+            : 'Kelola pendaftaran, jadwal, dan hasil Sidang.';
         $dosen = User::where('role', 'dosen')->orderBy('name')->get();
 
         return view('prodi.kelola-ujian', compact('jadwal', 'jenis', 'judul', 'description', 'dosen'));
-    }
-
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'jenis' => 'required|in:bimbingan',
-            'waktu' => 'required|date|after:now',
-            'lokasi' => 'required|string|max:255',
-            'dosen_penguji' => 'required|string|max:255',
-        ]);
-
-        $mahasiswa = User::where('role', 'mahasiswa')->find($validated['user_id']);
-        if (!$mahasiswa) {
-            return back()->withErrors(['user_id' => 'Pilih akun mahasiswa yang valid.'])->withInput();
-        }
-
-        $tugasAkhir = TugasAkhir::where('user_id', $mahasiswa->id)->latest()->first();
-        if (!$tugasAkhir) {
-            return back()->withErrors(['user_id' => 'Mahasiswa harus memiliki pengajuan tugas akhir.'])->withInput();
-        }
-
-        $jadwal = Jadwal::create([
-            ...$validated,
-            'tugas_akhir_id' => $tugasAkhir->id,
-            'status' => 'terjadwal',
-        ]);
-        $mahasiswa->notify(new MahasiswaNotification(
-            'Jadwal ' . $jadwal->jenis . ' telah ditetapkan.',
-            route('jadwal')
-        ));
-
-        return redirect()->route('prodi.jadwal')->with('success', 'Jadwal berhasil dibuat.');
     }
 
     public function tetapkan(Request $request, Jadwal $jadwal)
@@ -202,7 +155,7 @@ class ProdiJadwalController extends Controller
                 ->withErrors('Tetapkan tim penguji sebelum membuka penjadwalan ujian.');
         }
 
-        $jenisLabel = $jenis === 'sempro' ? 'Seminar Proposal' : 'Sidang/Komprehensif';
+        $jenisLabel = $jenis === 'sempro' ? 'Seminar Proposal' : 'Sidang';
 
         return view('prodi.penjadwalan-ujian', compact('jadwal', 'jenis', 'jenisLabel'));
     }
@@ -246,7 +199,7 @@ class ProdiJadwalController extends Controller
         }
 
         $jadwal->update($changes);
-        $jenisLabel = $jenis === 'sempro' ? 'Seminar Proposal' : 'Sidang/Komprehensif';
+        $jenisLabel = $jenis === 'sempro' ? 'Seminar Proposal' : 'Sidang';
         $jadwal->mahasiswa->notify(new MahasiswaNotification(
             $isReschedule ? 'Jadwal '.$jenisLabel.' diperbarui.' : 'Jadwal '.$jenisLabel.' telah ditetapkan.',
             route('jadwal')
@@ -325,7 +278,7 @@ class ProdiJadwalController extends Controller
     {
         $route = $returnTo === $jadwal->jenis
             ? ($jadwal->jenis === 'sempro' ? 'prodi.sempro' : 'prodi.sidang')
-            : 'prodi.jadwal';
+            : ($jadwal->jenis === 'sempro' ? 'prodi.sempro' : ($jadwal->jenis === 'sidang' ? 'prodi.sidang' : 'prodi.sempro'));
 
         return redirect()->route($route)->with('success', $message);
     }

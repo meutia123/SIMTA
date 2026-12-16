@@ -16,7 +16,7 @@
     @endif
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-lg font-bold">Jadwal Sempro dan Sidang/Komprehensif</h1>
+            <h1 class="text-lg font-bold">Jadwal Sempro dan Sidang</h1>
             <p class="mt-1 text-sm text-gray-500">Jadwal yang melibatkan Anda sebagai dosen pembimbing atau penguji.</p>
         </div>
         <form action="{{ route('dosen.jadwal') }}" method="GET" class="flex gap-2">
@@ -29,7 +29,7 @@
         </form>
     </div>
     <nav class="mt-5 flex flex-wrap gap-2" aria-label="Filter jadwal">
-        @foreach(['semua' => 'Semua', 'sempro' => 'Sempro', 'sidang' => 'Sidang / Komprehensif'] as $value => $label)
+        @foreach(['semua' => 'Semua', 'sempro' => 'Sempro', 'sidang' => 'Sidang'] as $value => $label)
             <a href="{{ route('dosen.jadwal', array_filter(['jenis' => $value === 'semua' ? null : $value, 'q' => $search])) }}"
                @class([
                    'rounded-lg border px-5 py-2 text-sm font-semibold',
@@ -53,7 +53,7 @@
                 @forelse($jadwal as $item)
                     <tr>
                         <td class="p-3">{{ $loop->iteration }}</td>
-                        <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</td>
+                        <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</td>
                         <td class="p-3">
                             @if($item->tugasAkhir)
                                 <a href="{{ route('dosen.mahasiswa.show', $item->tugasAkhir) }}" class="font-semibold hover:text-[#841719] hover:underline">{{ $item->mahasiswa->name }}</a>

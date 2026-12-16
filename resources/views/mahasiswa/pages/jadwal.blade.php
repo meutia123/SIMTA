@@ -2,7 +2,7 @@
 
 @section('title', 'Jadwal - SIMTA')
 @section('page-label', 'Jadwal')
-@section('page-description', 'Jadwal Bimbingan, Sempro, dan Sidang')
+@section('page-description', 'Jadwal Sempro dan Sidang')
 
 @section('content')
 <div class="space-y-5">
@@ -17,11 +17,7 @@
         </button>
         <button type="button" data-filter="sidang" aria-pressed="false"
             class="jadwal-filter rounded-md bg-[#4b5420] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#606b2d]">
-            Sidang / Komprehensif
-        </button>
-        <button type="button" data-filter="bimbingan" aria-pressed="false"
-            class="jadwal-filter rounded-md bg-[#4b5420] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#606b2d]">
-            Bimbingan
+            Sidang
         </button>
     </div>
 
@@ -43,7 +39,7 @@
                         <tr data-jadwal="{{ $item->jenis }}">
                             <td class="px-2 py-5 font-semibold">{{ $loop->iteration }}</td>
                             <td class="px-2 py-5">
-                                {{ $item->jenis === 'sempro' ? 'Seminar Proposal' : ($item->jenis === 'sidang' ? 'Sidang / Komprehensif' : 'Bimbingan') }}
+                                {{ $item->jenis === 'sempro' ? 'Seminar Proposal' : 'Sidang' }}
                                 @if(str_starts_with($item->catatan ?? '', 'DEMO:'))
                                     <span class="ml-1 rounded bg-blue-100 px-2 py-1 text-[10px] font-semibold text-blue-700">Data demo</span>
                                 @endif

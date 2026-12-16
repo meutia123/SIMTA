@@ -136,7 +136,7 @@ class MahasiswaFeaturesTest extends TestCase
         $student = User::factory()->create(['role' => 'mahasiswa']);
         Jadwal::create([
             'user_id' => $student->id,
-            'jenis' => 'bimbingan',
+            'jenis' => 'sempro',
             'waktu' => now()->addDay(),
             'lokasi' => 'Ruang Dosen 204',
             'dosen_penguji' => 'Dosen Pembimbing',
@@ -223,7 +223,7 @@ class MahasiswaFeaturesTest extends TestCase
             ->get(route('tu.validasi-berkas', ['jenis' => 'sempro']))
             ->assertOk()
             ->assertSee($tugasAkhir->judul)
-            ->assertSee('Kartu Bimbingan');
+            ->assertDontSee('Bimbingan');
         foreach ($jadwal->documents as $document) {
             $this->put(route('tu.validasi-berkas.update', $document), [
                 'status' => 'diverifikasi',
@@ -324,7 +324,7 @@ class MahasiswaFeaturesTest extends TestCase
         $this->get(route('prodi.sidang.penjadwalan', $sidang))
             ->assertOk()
             ->assertSee('Penguji Sidang')
-            ->assertSee('Tanggal dan waktu Sidang/Komprehensif');
+            ->assertSee('Tanggal dan waktu Sidang');
 
         $this->put(route('prodi.sidang.penjadwalan.store', $sidang), [
             'waktu' => now()->addDay()->format('Y-m-d\TH:i'),
@@ -784,25 +784,11 @@ class MahasiswaFeaturesTest extends TestCase
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
-            ->assertSee('minta persetujuan salah satu dosen pembimbing')
-            ->assertDontSee('Daftar Ulang Sempro');
+            ->assertSee('Tinjau kembali hasil penilaian')
+            ->assertSee('Daftar Ulang Sempro');
 
         $this->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
             ->assertSessionHasErrors();
-
-        $otherLecturer = User::factory()->create(['role' => 'dosen']);
-        $this->actingAs($otherLecturer)
-            ->patch(route('dosen.sempro.persetujuan-ulang', $failedSempro))
-            ->assertForbidden();
-
-        $this->actingAs($advisorOne)
-            ->patch(route('dosen.sempro.persetujuan-ulang', $failedSempro))
-            ->assertRedirect(route('dosen.mahasiswa.show', $application));
-        $this->assertDatabaseHas('jadwals', [
-            'id' => $failedSempro->id,
-            'sempro_repeat_approved_by' => $advisorOne->id,
-        ]);
-        $this->assertNotNull($failedSempro->fresh()->sempro_repeat_approved_at);
 
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
@@ -845,7 +831,7 @@ class MahasiswaFeaturesTest extends TestCase
             ->assertRedirect(route('tugas-akhir.daftar-sempro'));
         $schedule = Jadwal::where('user_id', $student->id)->firstOrFail();
         $this->assertSame('menunggu_validasi_tu', $schedule->status);
-        $this->assertSame(5, $schedule->documents()->count());
+        $this->assertSame(4, $schedule->documents()->count());
 
         $this->actingAs($prodi)
             ->get(route('prodi.sempro'))
@@ -861,7 +847,7 @@ class MahasiswaFeaturesTest extends TestCase
             ->get(route('tu.validasi-berkas', ['jenis' => 'sempro']))
             ->assertOk()
             ->assertSee($task->judul)
-            ->assertSee('Kartu Bimbingan');
+            ->assertDontSee('Bimbingan');
         foreach ($schedule->documents as $document) {
             $rejected = $document->nama_dokumen === 'Proposal Skripsi';
             $this->put(route('tu.validasi-berkas.update', $document), [
@@ -880,7 +866,7 @@ class MahasiswaFeaturesTest extends TestCase
         $this->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
             ->assertRedirect(route('tugas-akhir.daftar-sempro'));
         $this->assertSame($schedule->id, Jadwal::where('user_id', $student->id)->firstOrFail()->id);
-        $this->assertSame(5, $schedule->fresh()->documents()->count());
+        $this->assertSame(4, $schedule->fresh()->documents()->count());
         $this->assertSame('menunggu_validasi_tu', $schedule->fresh()->status);
 
         $this->actingAs($tu);
@@ -910,6 +896,34 @@ class MahasiswaFeaturesTest extends TestCase
         ]);
     }
 
+    public function test_prodi_cannot_schedule_exam_with_past_time(): void
+    {
+        $student = User::factory()->create(['role' => 'mahasiswa']);
+        $prodi = User::factory()->create(['role' => 'prodi']);
+        $examiner = User::factory()->create(['role' => 'dosen']);
+        $task = TugasAkhir::create([
+            'user_id' => $student->id,
+            'judul' => 'Sistem Informasi Pengujian Jadwal',
+            'status' => 'Disetujui',
+        ]);
+        $schedule = Jadwal::create([
+            'user_id' => $student->id,
+            'tugas_akhir_id' => $task->id,
+            'jenis' => 'sempro',
+            'status' => 'menunggu',
+        ]);
+        $schedule->penguji()->attach($examiner->id);
+
+        $this->actingAs($prodi)
+            ->put(route('prodi.sempro.penjadwalan.store', $schedule), [
+                'waktu' => now()->subDay()->format('Y-m-d\TH:i'),
+                'lokasi' => 'Ruang Seminar 1',
+            ])
+            ->assertSessionHasErrors('waktu');
+
+        $this->assertNotSame('terjadwal', $schedule->fresh()->status);
+    }
+
     public function test_search_only_returns_the_signed_in_students_records(): void
     {
         $student = User::factory()->create(['role' => 'mahasiswa']);
@@ -932,30 +946,6 @@ class MahasiswaFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('Penelitian Saya')
             ->assertDontSee('Rahasia Mahasiswa Lain');
-    }
-
-    public function test_prodi_can_publish_announcements_and_students_receive_notifications(): void
-    {
-        $student = User::factory()->create(['role' => 'mahasiswa']);
-        $prodi = User::factory()->create(['role' => 'prodi']);
-
-        $this->actingAs($prodi)
-            ->post(route('prodi.pengumuman.store'), [
-                'judul' => 'Pendaftaran Sempro Dibuka',
-                'isi' => 'Silakan periksa persyaratan.',
-            ])
-            ->assertRedirect(route('prodi.pengumuman'));
-
-        $this->assertSame(1, $student->notifications()->count());
-        $this->actingAs($student)
-            ->get(route('dashboard'))
-            ->assertOk()
-            ->assertSee('Pendaftaran Sempro Dibuka');
-        $this->actingAs($student)
-            ->get(route('notifikasi'))
-            ->assertOk()
-            ->assertSee('Pengumuman baru: Pendaftaran Sempro Dibuka');
-        $this->assertSame(0, $student->fresh()->unreadNotifications()->count());
     }
 
     public function test_student_can_change_password_after_confirming_current_password(): void

@@ -29,42 +29,5 @@ class DemoJadwalSeeder extends Seeder
             throw new RuntimeException('The local demo student must have a thesis submission before schedules are seeded.');
         }
 
-        $jadwalContoh = [
-            [
-                'jenis' => 'bimbingan',
-                'waktu' => now()->subDays(7)->setTime(10, 0),
-                'lokasi' => 'Ruang Dosen 204',
-                'dosen_penguji' => 'Dosen Pembimbing',
-                'status' => 'selesai',
-                'catatan' => 'DEMO: Bimbingan yang sudah selesai.',
-            ],
-            [
-                'jenis' => 'bimbingan',
-                'waktu' => now()->addDays(2)->setTime(13, 30),
-                'lokasi' => 'Ruang Dosen 204',
-                'dosen_penguji' => 'Dosen Pembimbing',
-                'status' => 'terjadwal',
-                'catatan' => 'DEMO: Bimbingan yang akan datang.',
-            ],
-            [
-                'jenis' => 'bimbingan',
-                'waktu' => now()->addDays(7)->setTime(9, 0),
-                'lokasi' => 'Ruang Dosen 204',
-                'dosen_penguji' => 'Dosen Pembimbing',
-                'status' => 'terjadwal',
-                'catatan' => 'DEMO: Bimbingan lanjutan.',
-            ],
-        ];
-
-        foreach ($jadwalContoh as $jadwal) {
-            Jadwal::firstOrCreate([
-                'user_id' => $mahasiswa->id,
-                'jenis' => $jadwal['jenis'],
-                'catatan' => $jadwal['catatan'],
-            ], [
-                ...$jadwal,
-                'tugas_akhir_id' => $tugasAkhir->id,
-            ]);
-        }
     }
 }

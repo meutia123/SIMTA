@@ -7,12 +7,10 @@ use App\Http\Controllers\DosenNilaiController;
 use App\Http\Controllers\DosenProfileController;
 use App\Http\Controllers\MahasiswaDashboardController;
 use App\Http\Controllers\MahasiswaNotificationController;
-use App\Http\Controllers\MahasiswaPengumumanController;
 use App\Http\Controllers\MahasiswaSearchController;
 use App\Http\Controllers\ProdiDashboardController;
 use App\Http\Controllers\ProdiJadwalController;
 use App\Http\Controllers\ProdiMonitoringController;
-use App\Http\Controllers\ProdiPengumumanController;
 use App\Http\Controllers\ProdiProfileController;
 use App\Http\Controllers\ProdiTugasAkhirController;
 use App\Http\Controllers\ProdiValidasiNilaiController;
@@ -65,7 +63,6 @@ Route::middleware(['auth', 'role:mahasiswa'])->group(function () {
     Route::post('/profil/password', [AuthController::class, 'updatePassword'])->name('profil.password');
     Route::post('/profil/foto', [AuthController::class, 'updateProfilePhoto'])->name('profil.foto');
     Route::get('/cari', [MahasiswaSearchController::class, 'index'])->name('cari');
-    Route::get('/pengumuman', [MahasiswaPengumumanController::class, 'index'])->name('pengumuman');
     Route::get('/notifikasi', [MahasiswaNotificationController::class, 'index'])->name('notifikasi');
 });
 
@@ -78,7 +75,6 @@ Route::middleware(['auth', 'role:dosen'])->group(function () {
     Route::get('/dosen/jadwal/{jadwal}/nilai/lihat', [DosenNilaiController::class, 'show'])->name('dosen.nilai.show');
     Route::get('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'edit'])->name('dosen.nilai');
     Route::post('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'store'])->name('dosen.nilai.store');
-    Route::patch('/dosen/sempro/{jadwal}/persetujuan-ulang', [DosenDashboardController::class, 'approveSemproRepeat'])->name('dosen.sempro.persetujuan-ulang');
     Route::get('/dosen/keterlibatan', [DosenDashboardController::class, 'keterlibatan'])->name('dosen.keterlibatan');
     Route::get('/dosen/dokumen', [DosenDashboardController::class, 'dokumen'])->name('dosen.dokumen');
     Route::get('/dosen/dokumen/{document}/download', [DosenDashboardController::class, 'downloadDocument'])->name('dosen.dokumen.download');
@@ -114,14 +110,8 @@ Route::middleware(['auth', 'role:prodi'])->group(function () {
     Route::post('/prodi/sidang/{jadwal}/penguji', [ProdiJadwalController::class, 'assignSidangExaminers'])->name('prodi.sidang.penguji');
     Route::get('/prodi/sidang/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'editSidangSchedule'])->name('prodi.sidang.penjadwalan');
     Route::put('/prodi/sidang/{jadwal}/jadwalkan', [ProdiJadwalController::class, 'scheduleSidang'])->name('prodi.sidang.penjadwalan.store');
-    Route::get('/prodi/jadwal', [ProdiJadwalController::class, 'index'])->name('prodi.jadwal');
-    Route::post('/prodi/jadwal', [ProdiJadwalController::class, 'store'])->name('prodi.jadwal.store');
-    Route::put('/prodi/jadwal/{jadwal}', [ProdiJadwalController::class, 'tetapkan'])->name('prodi.jadwal.tetapkan');
     Route::patch('/prodi/jadwal/{jadwal}/tolak', [ProdiJadwalController::class, 'tolak'])->name('prodi.jadwal.tolak');
     Route::patch('/prodi/jadwal/{jadwal}/selesai', [ProdiJadwalController::class, 'selesai'])->name('prodi.jadwal.selesai');
-    Route::get('/prodi/pengumuman', [ProdiPengumumanController::class, 'index'])->name('prodi.pengumuman');
-    Route::post('/prodi/pengumuman', [ProdiPengumumanController::class, 'store'])->name('prodi.pengumuman.store');
-    Route::delete('/prodi/pengumuman/{pengumuman}', [ProdiPengumumanController::class, 'destroy'])->name('prodi.pengumuman.destroy');
 });
 
 Route::middleware(['auth', 'role:tu'])->group(function () {

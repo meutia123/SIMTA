@@ -84,7 +84,7 @@
                     4
                 </div>
                 <p class="mt-2 text-sm {{ $tugasAkhir?->jadwals?->contains(fn ($item) => $item->jenis === 'sidang' && in_array($item->status, ['terjadwal', 'selesai'], true)) ? 'font-semibold text-green-700' : 'text-gray-600' }}">
-                    Sidang/Komprehensif
+                    Sidang
                 </p>
             </div>
 

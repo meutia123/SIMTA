@@ -34,7 +34,7 @@
 
     <div class="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <section class="rounded-xl border border-gray-200 bg-white p-5">
-            <h1 class="text-lg font-bold">Hasil Penilaian - {{ $jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</h1>
+            <h1 class="text-lg font-bold">Hasil Penilaian - {{ $jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</h1>
             <p class="mt-1 text-sm text-gray-500">Rubrik dan bobot yang sama digunakan untuk Sempro dan Sidang. Nilai A, B, dan C merupakan rata-rata penguji yang hadir; nilai D berasal dari dosen pembimbing.</p>
             @include('partials.rubrik-penilaian')
 
@@ -43,7 +43,7 @@
                     ['A. Sistematika Penulisan', $nilaiA, \App\Models\Jadwal::RUBRIC_WEIGHTS['nilai_sistematika']],
                     ['B. Konten Skripsi', $nilaiB, \App\Models\Jadwal::RUBRIC_WEIGHTS['nilai_konten']],
                     ['C. Presentasi/Penguasaan Materi', $nilaiC, \App\Models\Jadwal::RUBRIC_WEIGHTS['nilai_presentasi']],
-                    ['D. Ketekunan dan Proses Bimbingan', $nilaiD, \App\Models\Jadwal::RUBRIC_WEIGHTS['nilai_pembimbing']],
+                    ['D. Ketekunan dan Proses Akademik', $nilaiD, \App\Models\Jadwal::RUBRIC_WEIGHTS['nilai_pembimbing']],
                 ] as [$label, $value, $weight])
                     <div class="rounded-lg border border-gray-200 p-4">
                         <p class="text-xs text-gray-500">{{ $label }} · Bobot {{ $weight }}%</p>
@@ -151,7 +151,7 @@
                 <dl class="mt-3 divide-y divide-gray-100 text-sm">
                     <div class="flex justify-between gap-3 py-2"><dt>Mahasiswa</dt><dd class="text-right font-medium">{{ $jadwal->mahasiswa->name }}</dd></div>
                     <div class="flex justify-between gap-3 py-2"><dt>NIM</dt><dd class="text-right font-medium">{{ $jadwal->mahasiswa->nim ?? '-' }}</dd></div>
-                    <div class="flex justify-between gap-3 py-2"><dt>Kegiatan</dt><dd class="text-right font-medium">{{ $jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</dd></div>
+                    <div class="flex justify-between gap-3 py-2"><dt>Kegiatan</dt><dd class="text-right font-medium">{{ $jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</dd></div>
                     <div class="flex justify-between gap-3 py-2">
                         <dt>Tim Penguji Hadir</dt>
                         <dd class="text-right font-medium">{{ $jadwal->penguji->filter(fn ($dosen) => (bool) ($dosen->pivot->hadir ?? true))->pluck('name')->implode(', ') ?: ($jadwal->dosen_penguji ?? '-') }}</dd>

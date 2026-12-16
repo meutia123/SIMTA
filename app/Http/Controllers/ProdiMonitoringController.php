@@ -137,9 +137,9 @@ class ProdiMonitoringController extends Controller
                 'Status Sempro',
                 'Hasil Sempro',
                 'Nilai Sempro',
-                'Status Sidang/Komprehensif',
-                'Hasil Sidang/Komprehensif',
-                'Nilai Sidang/Komprehensif',
+                'Status Sidang',
+                'Hasil Sidang',
+                'Nilai Sidang',
                 'Progres',
             ]);
 
@@ -183,7 +183,7 @@ class ProdiMonitoringController extends Controller
                 'Pembimbing 1',
                 'Pembimbing 2',
                 'Penguji Sempro',
-                'Penguji Sidang/Komprehensif',
+                'Penguji Sidang',
             ]);
 
             foreach ($rows as $row) {
@@ -401,33 +401,33 @@ class ProdiMonitoringController extends Controller
         }
 
         if (!$sidang) {
-            return 'Menunggu Pendaftaran Sidang/Komprehensif';
+            return 'Menunggu Pendaftaran Sidang';
         }
 
         if ($sidang->status === 'ditolak') {
-            return 'Pendaftaran Sidang/Komprehensif Ditolak';
+            return 'Pendaftaran Sidang Ditolak';
         }
 
         if ($sidang->status === 'menunggu') {
-            return 'Menunggu Informasi Jadwal Sidang/Komprehensif';
+            return 'Menunggu Informasi Jadwal Sidang';
         }
 
         if ($sidang->status === 'terjadwal') {
-            return 'Sidang/Komprehensif Terjadwal';
+            return 'Sidang Terjadwal';
         }
 
         if ($sidang->status === 'selesai' && $sidang->status_validasi_nilai === 'menunggu_validasi') {
-            return 'Menunggu Validasi Nilai Sidang/Komprehensif';
+            return 'Menunggu Validasi Nilai Sidang';
         }
 
         if ($sidang->status === 'selesai' && $sidang->status_validasi_nilai === 'dikembalikan') {
-            return 'Nilai Sidang/Komprehensif Dikembalikan ke Dosen';
+            return 'Nilai Sidang Dikembalikan ke Dosen';
         }
 
         if ($sidang->status !== 'selesai' || !$sidang->nilaiTervalidasi()) {
-            return 'Menunggu Hasil Sidang/Komprehensif';
+            return 'Menunggu Hasil Sidang';
         }
 
-        return $sidang->hasilLulus() ? 'Selesai' : 'Perlu Mengulang Sidang/Komprehensif';
+        return $sidang->hasilLulus() ? 'Selesai' : 'Perlu Mengulang Sidang';
     }
 }

@@ -259,6 +259,24 @@ class TuWorkflowTest extends TestCase
         $this->assertTrue(Hash::check('New-valid-123', $tu->fresh()->password));
     }
 
+    public function test_tu_rejects_documents_with_invalid_format(): void
+    {
+        Storage::fake('public');
+        $student = User::factory()->create(['role' => 'mahasiswa']);
+        $tu = User::factory()->create(['role' => 'tu']);
+
+        $this->actingAs($tu)
+            ->post(route('tu.dokumen.store'), [
+                'user_id' => $student->id,
+                'nama_dokumen' => 'Dokumen Tidak Valid',
+                'jenis_dokumen' => 'Administrasi',
+                'file' => UploadedFile::fake()->create('dokumen.txt', 100, 'text/plain'),
+            ])
+            ->assertSessionHasErrors('file');
+
+        $this->assertDatabaseCount('documents', 0);
+    }
+
     public function test_tu_can_upload_update_download_and_delete_student_documents(): void
     {
         Storage::fake('public');

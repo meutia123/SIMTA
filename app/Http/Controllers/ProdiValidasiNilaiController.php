@@ -154,7 +154,7 @@ class ProdiValidasiNilaiController extends Controller
 
     private function examName(Jadwal $jadwal): string
     {
-        return $jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro';
+        return $jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro';
     }
 
     private function gradeQuery(): Builder

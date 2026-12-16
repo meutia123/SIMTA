@@ -52,14 +52,6 @@
                    class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.laporan*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
                     ▤ Laporan
                 </a>
-                <a href="{{ route('prodi.jadwal') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.jadwal*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    ▣ Jadwal Bimbingan
-                </a>
-                <a href="{{ route('prodi.pengumuman') }}"
-                   class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.pengumuman*') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
-                    ▤ Pengumuman
-                </a>
                 <a href="{{ route('prodi.profil') }}"
                    class="flex items-center gap-2 px-2 py-2 rounded {{ request()->routeIs('prodi.profil') ? 'bg-[#841719] border border-white' : 'hover:bg-[#606b2d]' }}">
                     ◉ Profil

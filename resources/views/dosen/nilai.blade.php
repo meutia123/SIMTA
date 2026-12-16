@@ -30,7 +30,7 @@
         <section class="rounded-xl border border-gray-200 bg-white p-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 class="text-lg font-bold">{{ $readOnly ? 'Detail Nilai' : 'Input Nilai' }} {{ $jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</h1>
+                    <h1 class="text-lg font-bold">{{ $readOnly ? 'Detail Nilai' : 'Input Nilai' }} {{ $jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</h1>
                     <p class="mt-1 text-sm text-gray-500">Gunakan rubrik penilaian yang sama untuk Sempro dan Sidang.</p>
                 </div>
                 <span class="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
@@ -102,14 +102,14 @@
                                 <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-amber-800">Komponen D · Bobot 20%</span>
                             </div>
                             <p class="mt-1 text-xs leading-5 text-amber-800">
-                                Penilaian ini khusus diisi oleh dosen pembimbing berdasarkan ketekunan dan proses bimbingan.
+                                Penilaian ini diisi berdasarkan ketekunan dan proses akademik mahasiswa.
                             </p>
                         </div>
 
                         <label class="block text-sm font-semibold">
-                            D. Ketekunan dan Proses Bimbingan
+                            D. Ketekunan dan Proses Akademik
                             <span class="ml-1 text-xs font-medium text-gray-500">Bobot 20%</span>
-                            <span class="mt-1 block text-xs font-normal leading-5 text-gray-500">Nilai proses bimbingan mengikuti rubrik A, B, dan C di atas.</span>
+                            <span class="mt-1 block text-xs font-normal leading-5 text-gray-500">Nilai proses akademik mengikuti rubrik A, B, dan C di atas.</span>
                             <input type="number" name="nilai_pembimbing" min="0" max="100" step="0.01" required
                                    value="{{ old('nilai_pembimbing', $penilaianSaya?->nilai_pembimbing) }}"
                                    placeholder="Masukkan nilai 0–100"
@@ -222,7 +222,7 @@
                 </div>
                 <div class="grid grid-cols-[0.8fr_1.2fr] gap-3 py-3">
                     <dt class="text-gray-500">Kegiatan</dt>
-                    <dd class="text-right font-medium">{{ $jadwal->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</dd>
+                    <dd class="text-right font-medium">{{ $jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</dd>
                 </div>
                 <div class="grid grid-cols-[0.8fr_1.2fr] gap-3 py-3">
                     <dt class="text-gray-500">Tanggal</dt>

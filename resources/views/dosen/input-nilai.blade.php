@@ -13,7 +13,7 @@
     </p>
 
     <nav class="mt-5 flex flex-wrap gap-2" aria-label="Filter jenis ujian">
-        @foreach(['semua' => 'Semua', 'sempro' => 'Sempro', 'sidang' => 'Sidang / Komprehensif'] as $value => $label)
+        @foreach(['semua' => 'Semua', 'sempro' => 'Sempro', 'sidang' => 'Sidang'] as $value => $label)
             <a href="{{ route('dosen.input-nilai', ['jenis' => $value]) }}"
                @class([
                    'rounded-full border px-4 py-2 text-sm font-semibold',
@@ -50,7 +50,7 @@
                     @endphp
                     <tr>
                         <td class="p-3">{{ $loop->iteration }}</td>
-                        <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang/Komprehensif' : 'Sempro' }}</td>
+                        <td class="p-3">{{ $item->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</td>
                         <td class="p-3">
                             <p class="font-semibold">{{ $item->mahasiswa->name }}</p>
                             <p class="mt-1 text-xs text-gray-500">{{ $item->tugasAkhir?->judul ?? '-' }}</p>

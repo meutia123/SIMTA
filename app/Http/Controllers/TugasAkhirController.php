@@ -111,17 +111,10 @@ class TugasAkhirController extends Controller
             ->get();
         $latestSempro = $sempro->first();
         $adaPendaftaranAktif = $latestSempro && $this->examStillActive($latestSempro);
-        $awaitingRepeatApproval = $latestSempro
-            && $latestSempro->status === 'selesai'
-            && $latestSempro->nilaiTervalidasi()
-            && $latestSempro->hasilPerluMengulang()
-            && !$latestSempro->sempro_repeat_approved_at;
-
         return view('mahasiswa.daftar-sempro', compact(
             'tugasAkhir',
             'sempro',
-            'adaPendaftaranAktif',
-            'awaitingRepeatApproval'
+            'adaPendaftaranAktif'
         ));
     }
 
@@ -154,6 +147,7 @@ class TugasAkhirController extends Controller
     public function jadwal()
     {
         $jadwal = Jadwal::where('user_id', Auth::id())
+            ->whereIn('jenis', ['sempro', 'sidang'])
             ->with('tugasAkhir')
             ->orderByRaw("CASE WHEN waktu IS NULL THEN 1 ELSE 0 END")
             ->orderBy('waktu')
@@ -202,7 +196,7 @@ class TugasAkhirController extends Controller
                 || !$latestSempro->nilaiTervalidasi()
                 || !$latestSempro->hasilLulus()
             ) {
-                return redirect()->route($route)->withErrors('Sempro terbaru harus selesai dan nilainya divalidasi Prodi dengan hasil Lulus sebelum mendaftar Sidang/Komprehensif.');
+                return redirect()->route($route)->withErrors('Sempro terbaru harus selesai dan nilainya divalidasi Prodi dengan hasil Lulus sebelum mendaftar Sidang.');
             }
         }
 
@@ -216,12 +210,6 @@ class TugasAkhirController extends Controller
             && $latestExam->nilaiTervalidasi()
             && $latestExam->hasilPerluMengulang();
         $canResubmit = $latestExam?->status === 'perlu_perbaikan_berkas';
-
-        if ($jenis === 'sempro' && $canRepeat && !$latestExam->sempro_repeat_approved_at) {
-            return redirect()->route($route)->withErrors(
-                'Minta persetujuan salah satu dosen pembimbing sebelum mendaftar ulang Sempro.'
-            );
-        }
 
         if ($latestExam && $latestExam->status !== 'ditolak' && !$canRepeat && !$canResubmit) {
             return redirect()->route($route)->withErrors('Pendaftaran aktif atau hasil Lulus untuk tahap ini sudah tercatat.');

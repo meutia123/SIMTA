@@ -57,8 +57,8 @@
     <section class="rounded-lg border border-gray-200 bg-white p-5">
             <div class="mb-4 flex items-center justify-between gap-3">
                 <div>
-                    <h2 class="font-bold text-gray-500">Mahasiswa Bimbingan dan Ujian</h2>
-                    <p class="mt-1 text-xs text-gray-500">Mahasiswa bimbingan dan ujian yang melibatkan Anda.</p>
+                    <h2 class="font-bold text-gray-500">Mahasiswa dan Ujian</h2>
+                    <p class="mt-1 text-xs text-gray-500">Mahasiswa dan ujian yang melibatkan Anda.</p>
                 </div>
                 <a href="{{ route('dosen.mahasiswa') }}" class="text-xs font-semibold text-[#841719] hover:underline">Semua mahasiswa →</a>
             </div>
