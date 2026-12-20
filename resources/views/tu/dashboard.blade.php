@@ -48,6 +48,14 @@
         <span class="rounded-full bg-red-100 px-3 py-1 text-sm font-bold text-[#841719]">{{ $examValidationCount }} menunggu</span>
     </a>
 
+    <a href="{{ route('tu.akun-pendaftar') }}" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4 hover:border-[#841719]">
+        <div>
+            <p class="font-semibold">Persetujuan Akun Mahasiswa</p>
+            <p class="mt-1 text-xs text-gray-500">Tinjau email terverifikasi dan putuskan pendaftaran akun baru.</p>
+        </div>
+        <span class="rounded-full bg-indigo-100 px-3 py-1 text-sm font-bold text-indigo-700">{{ $pendingAccountCount }} menunggu</span>
+    </a>
+
     <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div class="flex items-center gap-3 rounded-lg border border-gray-300 bg-white p-4">
             <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-200 text-lg text-indigo-700" aria-hidden="true">▤</span>

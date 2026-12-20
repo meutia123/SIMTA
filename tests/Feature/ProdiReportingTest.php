@@ -88,7 +88,7 @@ class ProdiReportingTest extends TestCase
             ->assertSee('Mahasiswa Laporan');
 
         $export = $this->get(route('prodi.laporan.export'));
-        $export->assertDownload('laporan-progres-tugas-akhir-' . now()->subDay()->format('Y-m') . '.csv');
+        $export->assertDownload('laporan-progres-tugas-akhir-'.now()->subDay()->format('Y-m').'.csv');
         $this->assertStringContainsString('Mahasiswa Laporan', $export->streamedContent());
         $this->assertStringNotContainsString('Mahasiswa Periode Lain', $export->streamedContent());
 
@@ -105,7 +105,7 @@ class ProdiReportingTest extends TestCase
             ->assertSee('Penguji Sempro')
             ->assertSee('Pembimbing 1')
             ->assertSee('Pembimbing 2')
-            ->assertSee('Wisuda');
+            ->assertSee('Bulan');
 
         $this->get(route('prodi.rekap-dosen', [
             'periode' => now()->subDay()->format('Y-m'),
@@ -118,7 +118,7 @@ class ProdiReportingTest extends TestCase
         $involvementExport = $this->get(route('prodi.rekap-dosen.export', [
             'periode' => now()->subDay()->format('Y-m'),
             'q' => 'Dosen Kedua',
-        ]))->assertDownload('rekap-keterlibatan-dosen-' . now()->subDay()->format('Y-m') . '.csv');
+        ]))->assertDownload('rekap-keterlibatan-dosen-'.now()->subDay()->format('Y-m').'.csv');
         $this->assertStringContainsString('"Dosen Kedua",0,1,0,1', $involvementExport->streamedContent());
         $this->assertStringNotContainsString('"Dosen Laporan"', $involvementExport->streamedContent());
     }
@@ -163,5 +163,64 @@ class ProdiReportingTest extends TestCase
             ->assertSee('1 mahasiswa dibimbing')
             ->assertSee('Pilih Pembimbing 1')
             ->assertSee('Pilih Pembimbing 2');
+    }
+
+    public function test_prodi_can_filter_and_export_lecturer_involvement_by_month(): void
+    {
+        $prodi = User::factory()->create(['role' => 'prodi']);
+        $lecturer = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Periode']);
+        $marchStudent = User::factory()->create(['role' => 'mahasiswa']);
+        $marchTask = TugasAkhir::create([
+            'user_id' => $marchStudent->id,
+            'judul' => 'Tugas Akhir Maret',
+            'topik' => 'Sistem Informasi',
+            'status' => 'Disetujui',
+            'dosen_pembimbing_1' => $lecturer->id,
+        ]);
+        $marchSchedule = Jadwal::create([
+            'user_id' => $marchStudent->id,
+            'tugas_akhir_id' => $marchTask->id,
+            'jenis' => 'sempro',
+            'waktu' => '2026-03-15 10:00:00',
+            'status' => 'terjadwal',
+        ]);
+        $marchSchedule->penguji()->attach($lecturer->id);
+
+        $aprilStudent = User::factory()->create(['role' => 'mahasiswa']);
+        $aprilTask = TugasAkhir::create([
+            'user_id' => $aprilStudent->id,
+            'judul' => 'Tugas Akhir April',
+            'topik' => 'Sistem Informasi',
+            'status' => 'Disetujui',
+            'dosen_pembimbing_1' => $lecturer->id,
+        ]);
+        $aprilSchedule = Jadwal::create([
+            'user_id' => $aprilStudent->id,
+            'tugas_akhir_id' => $aprilTask->id,
+            'jenis' => 'sidang',
+            'waktu' => '2026-04-15 10:00:00',
+            'status' => 'terjadwal',
+        ]);
+        $aprilSchedule->penguji()->attach($lecturer->id);
+
+        $monthlyReport = $this->actingAs($prodi)
+            ->get(route('prodi.rekap-dosen', ['periode' => '2026-03']))
+            ->assertOk()
+            ->assertSee('Bulan Maret 2026')
+            ->assertSee('Dosen Periode')
+            ->assertSee('Rekap per bulan')
+            ->assertDontSee('Per tahun');
+
+        $monthlyExport = $this->get(route('prodi.rekap-dosen.export', [
+            'periode' => '2026-03',
+        ]));
+        $monthlyExport->assertDownload('rekap-keterlibatan-dosen-2026-03.csv');
+        $this->assertStringContainsString('"Dosen Periode",1,0,1,0,2', $monthlyExport->streamedContent());
+
+        $this->get(route('prodi.rekap-dosen', ['periode' => '2026-04']))
+            ->assertOk()
+            ->assertSee('Dosen Periode')
+            ->assertSee('Penguji Sidang')
+            ->assertDontSee('>1</td><td class="p-3 font-semibold">Dosen Periode</td><td class="p-3">1</td><td class="p-3">0</td><td class="p-3">1</td><td class="p-3">0</td>');
     }
 }

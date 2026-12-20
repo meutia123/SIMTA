@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Document;
 use App\Models\Jadwal;
 use App\Models\TugasAkhir;
-use App\Models\Document;
+use App\Models\User;
 use App\Notifications\MahasiswaNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -26,6 +27,9 @@ class TuSuratKeputusanController extends Controller
             'documentCount' => Document::count(),
             'examValidationCount' => Jadwal::whereIn('jenis', ['sempro', 'sidang'])
                 ->where('status', 'menunggu_validasi_tu')
+                ->count(),
+            'pendingAccountCount' => User::where('role', 'mahasiswa')
+                ->where('account_status', 'pending')
                 ->count(),
         ]);
     }
@@ -235,8 +239,7 @@ class TuSuratKeputusanController extends Controller
                     (int) $record->dosen_pembimbing_1,
                     (int) $record->dosen_pembimbing_2,
                 ], true)
-                : $record->penguji()->where('users.id', $user->id)->exists()
-                    || trim((string) $record->dosen_penguji) === $user->name;
+                : $record->isPenguji($user) && ! $record->isPembimbing($user);
         }
 
         abort_unless($allowed, 403);

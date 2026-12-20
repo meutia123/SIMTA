@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Jadwal;
 use App\Models\TugasAkhir;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -161,29 +162,35 @@ class ProdiMonitoringController extends Controller
     public function exportLecturerInvolvement(Request $request)
     {
         $data = $this->lecturerInvolvementData($request);
-        $rows = $data['lecturers']->map(function (array $row) {
-            return [
+        $rows = $data['lecturers']->map(fn (array $row) => array_map(
+            fn ($value) => $this->safeCsvValue((string) $value),
+            [
                 $row['dosen']->name,
                 $row['pembimbing_1'],
                 $row['pembimbing_2'],
                 $row['penguji_sempro'],
                 $row['penguji_sidang'],
-            ];
-        })->map(fn (array $values) => array_map(function ($value) {
-            $value = (string) $value;
+                $row['total'],
+            ]
+        ))->all();
 
-            return preg_match('/^[=+\-@\t\r]/', $value) ? "'" . $value : $value;
-        }, $values))->all();
-
-        return response()->streamDownload(function () use ($rows) {
+        return response()->streamDownload(function () use ($data, $rows) {
             $stream = fopen('php://output', 'wb');
+
+            if ($stream === false) {
+                throw new \RuntimeException('Gagal membuat berkas ekspor rekap keterlibatan Prodi.');
+            }
+
             fwrite($stream, "\xEF\xBB\xBF");
+            fputcsv($stream, ['Rekap Keterlibatan Dosen', $data['period']['label']]);
+            fputcsv($stream, []);
             fputcsv($stream, [
                 'Dosen',
                 'Pembimbing 1',
                 'Pembimbing 2',
                 'Penguji Sempro',
                 'Penguji Sidang',
+                'Total Keterlibatan',
             ]);
 
             foreach ($rows as $row) {
@@ -191,7 +198,7 @@ class ProdiMonitoringController extends Controller
             }
 
             fclose($stream);
-        }, 'rekap-keterlibatan-dosen' . ($data['periode'] ? '-' . $data['periode'] : '') . '.csv', [
+        }, 'rekap-keterlibatan-dosen-'.$data['periode'].'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
@@ -201,25 +208,65 @@ class ProdiMonitoringController extends Controller
         $allRows = $this->progressRows();
         $periods = $this->reportPeriods($allRows);
         $filters = $request->validate([
-            'periode' => ['nullable', 'date_format:Y-m', Rule::in($periods->keys()->all())],
+            'periode' => ['nullable', 'date_format:Y-m'],
             'q' => 'nullable|string|max:255',
         ]);
-        $periode = $filters['periode'] ?? $periods->keys()->first();
-        $periodStart = $periode ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->startOfMonth() : null;
-        $periodEnd = $periode ? \Carbon\Carbon::createFromFormat('Y-m', $periode)->endOfMonth() : null;
-        $periodRows = $periode
-            ? $allRows->filter(fn (array $row) => $this->periodForRow($row) === $periode)
-            : $allRows;
+        $periode = $filters['periode'] ?? $periods->keys()->first() ?? now()->format('Y-m');
+        $periodStart = Carbon::createFromFormat('Y-m', $periode)->startOfMonth();
+        $periodEnd = (clone $periodStart)->endOfMonth();
+        $monthNames = [
+            1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ];
+        $period = [
+            'type' => 'bulan',
+            'value' => $periode,
+            'start' => $periodStart,
+            'end' => $periodEnd,
+            'label' => 'Bulan '.$monthNames[(int) $periodStart->format('n')].' '.$periodStart->format('Y'),
+        ];
+        $periodSchedules = Jadwal::with('penguji')
+            ->whereIn('jenis', ['sempro', 'sidang'])
+            ->whereBetween('waktu', [$periodStart, $periodEnd])
+            ->get();
+        $periodStudentIds = $periodSchedules->pluck('user_id')->filter()->unique()->values();
+        $periodTasks = TugasAkhir::where(function ($query) use ($periodStudentIds, $periodStart, $periodEnd) {
+            $query->whereIn('user_id', $periodStudentIds)
+                ->orWhere(function ($query) use ($periodStart, $periodEnd) {
+                    $query->whereBetween('created_at', [$periodStart, $periodEnd])
+                        ->whereDoesntHave('jadwals');
+                });
+        })->get();
         $lecturers = User::where('role', 'dosen')
             ->orderBy('name')
             ->get()
-            ->map(function (User $lecturer) use ($periodRows, $periodStart, $periodEnd) {
+            ->map(function (User $lecturer) use ($periodTasks, $periodSchedules) {
+                $pembimbingSatu = $periodTasks
+                    ->where('dosen_pembimbing_1', $lecturer->id)
+                    ->pluck('user_id')
+                    ->unique()
+                    ->count();
+                $pembimbingDua = $periodTasks
+                    ->where('dosen_pembimbing_2', $lecturer->id)
+                    ->pluck('user_id')
+                    ->unique()
+                    ->count();
+                $pengujiSempro = $periodSchedules
+                    ->where('jenis', 'sempro')
+                    ->filter(fn (Jadwal $jadwal) => $jadwal->isPenguji($lecturer))
+                    ->count();
+                $pengujiSidang = $periodSchedules
+                    ->where('jenis', 'sidang')
+                    ->filter(fn (Jadwal $jadwal) => $jadwal->isPenguji($lecturer))
+                    ->count();
+
                 return [
                     'dosen' => $lecturer,
-                    'pembimbing_1' => $periodRows->filter(fn (array $row) => $row['tugasAkhir']->dosen_pembimbing_1 === $lecturer->id)->pluck('tugasAkhir.user_id')->unique()->count(),
-                    'pembimbing_2' => $periodRows->filter(fn (array $row) => $row['tugasAkhir']->dosen_pembimbing_2 === $lecturer->id)->pluck('tugasAkhir.user_id')->unique()->count(),
-                    'penguji_sempro' => $this->examinerCount($lecturer, 'sempro', $periodStart, $periodEnd),
-                    'penguji_sidang' => $this->examinerCount($lecturer, 'sidang', $periodStart, $periodEnd),
+                    'pembimbing_1' => $pembimbingSatu,
+                    'pembimbing_2' => $pembimbingDua,
+                    'penguji_sempro' => $pengujiSempro,
+                    'penguji_sidang' => $pengujiSidang,
+                    'total' => $pembimbingSatu + $pembimbingDua + $pengujiSempro + $pengujiSidang,
                 ];
             })
             ->filter(fn (array $row) => empty($filters['q'])
@@ -231,7 +278,13 @@ class ProdiMonitoringController extends Controller
             'periods' => $periods,
             'periode' => $periode,
             'q' => $filters['q'] ?? '',
+            'period' => $period,
         ];
+    }
+
+    private function safeCsvValue(string $value): string
+    {
+        return preg_match('/^\s*[=+\-@]/u', $value) ? "'".$value : $value;
     }
 
     private function filterRowsBySearch(Collection $rows, string $search): Collection
@@ -249,25 +302,6 @@ class ProdiMonitoringController extends Controller
                 || str_contains(mb_strtolower($student->name), $search)
                 || str_contains(mb_strtolower((string) $student->nim), $search);
         });
-    }
-
-    private function examinerCount(User $lecturer, string $jenis, $periodStart, $periodEnd): int
-    {
-        $query = Jadwal::with('penguji:id,name')->where('jenis', $jenis);
-        if ($periodStart && $periodEnd) {
-            $query->whereBetween('waktu', [$periodStart, $periodEnd]);
-        }
-
-        return $query->get()->filter(function (Jadwal $jadwal) use ($lecturer) {
-            if ($jadwal->penguji->contains('id', $lecturer->id)) {
-                return true;
-            }
-
-            $legacyLabel = mb_strtolower(preg_replace('/\s+/', ' ', (string) $jadwal->dosen_penguji));
-            $lecturerName = mb_strtolower(preg_replace('/\s+/', ' ', $lecturer->name));
-
-            return $lecturerName !== '' && str_contains($legacyLabel, $lecturerName);
-        })->count();
     }
 
     private function progressRows(): Collection
@@ -308,7 +342,7 @@ class ProdiMonitoringController extends Controller
 
         return $rows->mapWithKeys(function (array $row) use ($monthNames) {
             $period = $this->periodForRow($row);
-            $date = \Carbon\Carbon::createFromFormat('Y-m', $period);
+            $date = Carbon::createFromFormat('Y-m', $period);
 
             return [
                 $period => 'Wisuda ' . $monthNames[(int) $date->format('n')] . ' ' . $date->format('Y'),

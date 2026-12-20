@@ -24,6 +24,13 @@ class ProdiJadwalController extends Controller
         return $this->indexByJenis($request, 'sidang');
     }
 
+    public function store(Request $request)
+    {
+        throw ValidationException::withMessages([
+            'jenis' => 'Jadwal ujian harus berasal dari pendaftaran mahasiswa yang telah diverifikasi TU.',
+        ]);
+    }
+
     private function indexByJenis(Request $request, string $jenis)
     {
         $validated = $request->validate([

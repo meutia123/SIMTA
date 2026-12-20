@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
+use App\Notifications\PasswordResetOtp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +20,11 @@ class AuthController extends Controller
     public function showLogin()
     {
         return view('auth.login');
+    }
+
+    public function accountStatus(Request $request)
+    {
+        return view('auth.account-status', ['user' => $request->user()]);
     }
 
     public function login(Request $request)
@@ -58,7 +64,18 @@ class AuthController extends Controller
         Auth::login($user, $request->filled('remember'));
         $request->session()->regenerate();
 
-        switch (strtolower(trim((string) $user->role))) {
+        $userRole = strtolower(trim((string) $user->role));
+        if ($userRole === 'mahasiswa'
+            && $user->account_status !== 'approved'
+            && ! $user->hasVerifiedEmail()) {
+            return redirect()->route('verification.notice');
+        }
+
+        if ($user->account_status !== 'approved') {
+            return redirect()->route('account.status');
+        }
+
+        switch ($userRole) {
             case 'mahasiswa':
                 return redirect()->route('dashboard');
 
@@ -97,6 +114,8 @@ class AuthController extends Controller
 
         if ($status === PasswordBroker::RESET_LINK_SENT) {
             $otp = (string) random_int(100000, 999999);
+            $user = User::where('email', $request->email)->firstOrFail();
+            $user->notify(new PasswordResetOtp($otp));
             $request->session()->put('password_reset', [
                 'email' => $request->email,
                 'otp_hash' => Hash::make($otp),
@@ -313,17 +332,20 @@ class AuthController extends Controller
             'password.confirmed' => 'Konfirmasi password tidak cocok',
         ]);
 
-        User::create([
+        $user = User::create([
             'name' => $request->name,
             'nim' => $request->nim,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'role' => 'mahasiswa',
+            'email_verified_at' => null,
+            'account_status' => 'pending',
         ]);
+        $user->sendEmailVerificationNotification();
 
         return redirect()
             ->route('login')
-            ->with('success', 'Registrasi berhasil, silakan login.');
+            ->with('success', 'Registrasi berhasil. Verifikasi email Anda, lalu tunggu persetujuan TU sebelum menggunakan SIMTA.');
     }
 
     public function logout(Request $request)

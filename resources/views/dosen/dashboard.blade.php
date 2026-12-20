@@ -95,6 +95,23 @@
             </div>
     </section>
 
+    @if($jadwalMendatang->isNotEmpty())
+        <section class="rounded-lg border border-gray-200 bg-white p-5">
+            <h2 class="font-bold">Jadwal Mendatang</h2>
+            <div class="mt-3 divide-y divide-gray-100">
+                @foreach($jadwalMendatang as $jadwal)
+                    <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div>
+                            <p class="text-sm font-semibold">{{ $jadwal->mahasiswa?->name ?? '-' }} · {{ ucfirst($jadwal->jenis) }}</p>
+                            <p class="mt-1 text-xs text-gray-500">{{ $jadwal->waktu?->format('d/m/Y H:i') ?? '-' }} · {{ $jadwal->peran_dosen }}</p>
+                        </div>
+                        <a href="{{ route('dosen.jadwal') }}" class="text-sm font-semibold text-[#841719] hover:underline">Lihat jadwal</a>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     @if($suratKeputusan->isNotEmpty())
         <section class="rounded-lg border border-gray-200 bg-white p-5">
             <div class="flex items-center justify-between gap-3">
@@ -115,5 +132,6 @@
             </div>
         </section>
     @endif
+
 </div>
 @endsection

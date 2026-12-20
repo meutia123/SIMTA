@@ -18,6 +18,7 @@ class GradeValidationWorkflowTest extends TestCase
         $student = User::factory()->create(['role' => 'mahasiswa']);
         $evaluator = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Penilai']);
         $otherExaminer = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Penguji']);
+        $outsider = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Lain']);
         $task = TugasAkhir::create([
             'user_id' => $student->id,
             'judul' => 'Analisis Data',
@@ -91,12 +92,11 @@ class GradeValidationWorkflowTest extends TestCase
         $this->assertSame('dikembalikan', $jadwal->fresh()->status_validasi_nilai);
         $this->assertSame('Periksa kembali penilaian naskah.', $jadwal->fresh()->catatan_validasi_nilai);
 
-        $this->actingAs($otherExaminer)
+        $this->actingAs($outsider)
             ->get(route('dosen.nilai', $jadwal))
-            ->assertOk()
-            ->assertSee('Penilaian Pembimbing');
+            ->assertForbidden();
 
-        $this->actingAs($evaluator)
+        $this->actingAs($otherExaminer)
             ->get(route('dosen.nilai', $jadwal))
             ->assertOk()
             ->assertSee('Periksa kembali penilaian naskah.');
@@ -112,11 +112,12 @@ class GradeValidationWorkflowTest extends TestCase
 
         $this->actingAs($evaluator)
             ->post(route('dosen.nilai.store', $jadwal), [
-            'nilai_sistematika' => 82,
-            'nilai_konten' => 92,
-            'nilai_presentasi' => 86,
-            'nilai_pembimbing' => 72,
-            ])->assertRedirect(route('dosen.input-nilai'));
+                'nilai_sistematika' => 82,
+                'nilai_konten' => 92,
+                'nilai_presentasi' => 86,
+                'nilai_pembimbing' => 72,
+            ])
+            ->assertRedirect(route('dosen.input-nilai'));
 
         $this->assertSame('menunggu_validasi', $jadwal->fresh()->status_validasi_nilai);
         $this->assertNull($jadwal->fresh()->catatan_validasi_nilai);

@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Jadwal;
 use App\Models\Document;
+use App\Models\Jadwal;
 use App\Models\TugasAkhir;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,6 +70,7 @@ class TuWorkflowTest extends TestCase
         $tu = User::factory()->create(['role' => 'tu']);
         $prodi = User::factory()->create(['role' => 'prodi']);
         $advisor = User::factory()->create(['role' => 'dosen']);
+        $examiner = User::factory()->create(['role' => 'dosen']);
         $task = TugasAkhir::create([
             'user_id' => $student->id,
             'judul' => 'Sistem Informasi',
@@ -84,7 +85,7 @@ class TuWorkflowTest extends TestCase
             'jenis' => 'sempro',
             'status' => 'terjadwal',
             'waktu' => now()->addDay(),
-            'dosen_penguji' => $advisor->name,
+            'dosen_penguji' => $examiner->name,
             'sk_tim_penguji_diminta_at' => now(),
         ]);
 
@@ -121,11 +122,16 @@ class TuWorkflowTest extends TestCase
             ->get(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))
             ->assertOk();
         $this->get(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]))
-            ->assertOk();
+            ->assertForbidden();
         $this->get(route('dosen.dashboard'))
             ->assertOk()
             ->assertSee('SK Terkait')
-            ->assertSee(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]));
+            ->assertSee(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))
+            ->assertDontSee(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]));
+
+        $this->actingAs($examiner)
+            ->get(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]))
+            ->assertOk();
 
         $this->actingAs($prodi)
             ->get(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))

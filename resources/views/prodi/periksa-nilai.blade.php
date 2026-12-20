@@ -21,7 +21,9 @@
 
     @php
         $penilaianPenguji = $jadwal->penilaians->filter(
-            fn ($item) => $item->dosen && $jadwal->isPenguji($item->dosen)
+            fn ($item) => $item->dosen && (
+                $jadwal->isPenguji($item->dosen) || $jadwal->isPembimbing($item->dosen)
+            )
         );
         $penilaianPembimbing = $jadwal->penilaians->filter(
             fn ($item) => $item->dosen && $jadwal->isPembimbing($item->dosen)
@@ -35,7 +37,7 @@
     <div class="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <section class="rounded-xl border border-gray-200 bg-white p-5">
             <h1 class="text-lg font-bold">Hasil Penilaian - {{ $jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro' }}</h1>
-            <p class="mt-1 text-sm text-gray-500">Rubrik dan bobot yang sama digunakan untuk Sempro dan Sidang. Nilai A, B, dan C merupakan rata-rata penguji yang hadir; nilai D berasal dari dosen pembimbing.</p>
+            <p class="mt-1 text-sm text-gray-500">Rubrik dan bobot yang sama digunakan untuk Sempro dan Sidang. Nilai akhir mencakup penguji yang hadir termasuk pembimbing, lalu divalidasi Prodi.</p>
             @include('partials.rubrik-penilaian')
 
             <div class="mt-5 grid gap-3 sm:grid-cols-2">
@@ -85,7 +87,9 @@
                                 @foreach($jadwal->penilaians as $penilaian)
                                     @php
                                         $peran = [];
-                                        if ($penilaian->dosen && $jadwal->isPenguji($penilaian->dosen)) $peran[] = 'Penguji';
+                                        if ($penilaian->dosen && (
+                                            $jadwal->isPenguji($penilaian->dosen) || $jadwal->isPembimbing($penilaian->dosen)
+                                        )) $peran[] = 'Penguji';
                                         if ($penilaian->dosen && $jadwal->isPembimbing($penilaian->dosen)) $peran[] = 'Pembimbing';
                                     @endphp
                                     <tr>

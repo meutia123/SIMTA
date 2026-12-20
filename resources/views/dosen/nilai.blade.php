@@ -51,7 +51,7 @@
                                 <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-800">Komponen A, B, dan C</span>
                             </div>
                             <p class="mt-1 text-xs leading-5 text-blue-800">
-                                Isi ketiga komponen berikut. Nilainya akan dirata-ratakan dengan nilai penguji lain yang hadir.
+                                Pembimbing juga mengisi komponen A, B, dan C. Nilainya dirata-ratakan dengan nilai penguji lain yang hadir.
                             </p>
                         </div>
 
@@ -120,7 +120,7 @@
                     <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
                         <p class="font-semibold text-gray-800">Perhitungan nilai akhir</p>
                         <p class="mt-1 text-xs leading-5 text-gray-600">
-                            Nilai akhir belum ditampilkan pada tahap ini. Sistem menghitung nilai A, B, dan C dari rata-rata penguji yang hadir, serta nilai D dari pembimbing. Nilai akhir muncul setelah seluruh penilaian yang diperlukan terkumpul.
+                            Nilai akhir belum ditampilkan pada tahap ini. Pembimbing mengisi A, B, C, dan D; penguji yang bukan pembimbing mengisi A, B, dan C. Nilai akhir muncul setelah seluruh penilaian yang diperlukan terkumpul.
                         </p>
                     </div>
 
@@ -132,7 +132,9 @@
             @else
                 @php
                     $penilaianPenguji = $jadwal->penilaians->filter(
-                        fn ($item) => $item->dosen && $jadwal->isPenguji($item->dosen)
+                        fn ($item) => $item->dosen && (
+                            $jadwal->isPenguji($item->dosen) || $jadwal->isPembimbing($item->dosen)
+                        )
                     );
                     $penilaianPembimbing = $jadwal->penilaians->filter(
                         fn ($item) => $item->dosen && $jadwal->isPembimbing($item->dosen)
@@ -192,7 +194,9 @@
                                         <td class="p-3">
                                             @php
                                                 $peran = [];
-                                                if ($nilaiDosen->dosen && $jadwal->isPenguji($nilaiDosen->dosen)) $peran[] = 'Penguji';
+                                                if ($nilaiDosen->dosen && (
+                                                    $jadwal->isPenguji($nilaiDosen->dosen) || $jadwal->isPembimbing($nilaiDosen->dosen)
+                                                )) $peran[] = 'Penguji';
                                                 if ($nilaiDosen->dosen && $jadwal->isPembimbing($nilaiDosen->dosen)) $peran[] = 'Pembimbing';
                                             @endphp
                                             {{ implode(' & ', $peran) ?: '-' }}

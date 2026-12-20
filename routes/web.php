@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DosenDashboardController;
 use App\Http\Controllers\DosenNilaiController;
 use App\Http\Controllers\DosenProfileController;
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\MahasiswaDashboardController;
 use App\Http\Controllers\MahasiswaNotificationController;
 use App\Http\Controllers\MahasiswaSearchController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\ProdiProfileController;
 use App\Http\Controllers\ProdiTugasAkhirController;
 use App\Http\Controllers\ProdiValidasiNilaiController;
 use App\Http\Controllers\TuDocumentController;
+use App\Http\Controllers\TuAccountApprovalController;
 use App\Http\Controllers\TugasAkhirController;
 use App\Http\Controllers\TuProfileController;
 use App\Http\Controllers\TuSuratKeputusanController;
@@ -43,7 +45,19 @@ Route::middleware('guest')->group(function () {
     Route::view('/logout/success', 'auth.logout-success')->name('logout.success');
 });
 
-Route::middleware(['auth', 'role:mahasiswa'])->group(function () {
+Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])
+        ->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])
+        ->middleware('throttle:6,1')
+        ->name('verification.send');
+    Route::get('/account/status', [AuthController::class, 'accountStatus'])->name('account.status');
+});
+
+Route::middleware(['auth', 'account.active', 'role:mahasiswa'])->group(function () {
     Route::get('/dashboard', [MahasiswaDashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/tugas-akhir', [TugasAkhirController::class, 'index'])->name('tugas-akhir');
@@ -66,7 +80,7 @@ Route::middleware(['auth', 'role:mahasiswa'])->group(function () {
     Route::get('/notifikasi', [MahasiswaNotificationController::class, 'index'])->name('notifikasi');
 });
 
-Route::middleware(['auth', 'role:dosen'])->group(function () {
+Route::middleware(['auth', 'account.active', 'role:dosen'])->group(function () {
     Route::get('/dosen/dashboard', [DosenDashboardController::class, 'index'])->name('dosen.dashboard');
     Route::get('/dosen/mahasiswa', [DosenDashboardController::class, 'mahasiswa'])->name('dosen.mahasiswa');
     Route::get('/dosen/mahasiswa/{tugasAkhir}', [DosenDashboardController::class, 'detailMahasiswa'])->name('dosen.mahasiswa.show');
@@ -76,6 +90,7 @@ Route::middleware(['auth', 'role:dosen'])->group(function () {
     Route::get('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'edit'])->name('dosen.nilai');
     Route::post('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'store'])->name('dosen.nilai.store');
     Route::get('/dosen/keterlibatan', [DosenDashboardController::class, 'keterlibatan'])->name('dosen.keterlibatan');
+    Route::get('/dosen/keterlibatan/export', [DosenDashboardController::class, 'exportKeterlibatan'])->name('dosen.keterlibatan.export');
     Route::get('/dosen/dokumen', [DosenDashboardController::class, 'dokumen'])->name('dosen.dokumen');
     Route::get('/dosen/dokumen/{document}/download', [DosenDashboardController::class, 'downloadDocument'])->name('dosen.dokumen.download');
     Route::get('/dosen/profil', [DosenProfileController::class, 'index'])->name('dosen.profil');
@@ -83,8 +98,11 @@ Route::middleware(['auth', 'role:dosen'])->group(function () {
     Route::post('/dosen/profil/password', [DosenProfileController::class, 'updatePassword'])->name('dosen.profil.password');
 });
 
-Route::middleware(['auth', 'role:prodi'])->group(function () {
+Route::middleware(['auth', 'account.active', 'role:prodi'])->group(function () {
     Route::get('/prodi/dashboard', [ProdiDashboardController::class, 'index'])->name('prodi.dashboard');
+    Route::get('/prodi/jadwal', [ProdiJadwalController::class, 'sempro'])->name('prodi.jadwal');
+    Route::post('/prodi/jadwal', [ProdiJadwalController::class, 'store'])->name('prodi.jadwal.store');
+    Route::put('/prodi/jadwal/{jadwal}/tetapkan', [ProdiJadwalController::class, 'tetapkan'])->name('prodi.jadwal.tetapkan');
     Route::get('/prodi/profil', [ProdiProfileController::class, 'index'])->name('prodi.profil');
     Route::post('/prodi/profil/foto', [ProdiProfileController::class, 'updatePhoto'])->name('prodi.profil.foto');
     Route::post('/prodi/profil/password', [ProdiProfileController::class, 'updatePassword'])->name('prodi.profil.password');
@@ -114,8 +132,11 @@ Route::middleware(['auth', 'role:prodi'])->group(function () {
     Route::patch('/prodi/jadwal/{jadwal}/selesai', [ProdiJadwalController::class, 'selesai'])->name('prodi.jadwal.selesai');
 });
 
-Route::middleware(['auth', 'role:tu'])->group(function () {
+Route::middleware(['auth', 'account.active', 'role:tu'])->group(function () {
     Route::get('/tu/dashboard', [TuSuratKeputusanController::class, 'dashboard'])->name('tu.dashboard');
+    Route::get('/tu/akun-pendaftar', [TuAccountApprovalController::class, 'index'])->name('tu.akun-pendaftar');
+    Route::patch('/tu/akun-pendaftar/{user}/setujui', [TuAccountApprovalController::class, 'approve'])->name('tu.akun-pendaftar.approve');
+    Route::patch('/tu/akun-pendaftar/{user}/tolak', [TuAccountApprovalController::class, 'reject'])->name('tu.akun-pendaftar.reject');
     Route::get('/tu/dokumen', [TuDocumentController::class, 'index'])->name('tu.dokumen');
     Route::post('/tu/dokumen', [TuDocumentController::class, 'store'])->name('tu.dokumen.store');
     Route::get('/tu/dokumen/{document}/download', [TuDocumentController::class, 'download'])->name('tu.dokumen.download');
@@ -140,9 +161,12 @@ Route::middleware(['auth', 'role:tu'])->group(function () {
     Route::post('/tu/profil/password', [TuProfileController::class, 'updatePassword'])->name('tu.profil.password');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'account.active'])->group(function () {
     Route::get('/surat-keputusan/{jenis}/{id}/unduh', [TuSuratKeputusanController::class, 'download'])
         ->whereNumber('id')
         ->name('surat-keputusan.download');
+});
+
+Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });

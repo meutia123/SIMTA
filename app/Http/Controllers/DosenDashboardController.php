@@ -24,6 +24,16 @@ class DosenDashboardController extends Controller
             ->count();
         $mahasiswaRows = $this->studentRows($dosen);
         $mahasiswaTerbaru = $mahasiswaRows->take(5);
+        $jadwalMendatang = $this->schedulesFor($dosen)
+            ->with(['mahasiswa', 'tugasAkhir', 'penguji'])
+            ->where('status', 'terjadwal')
+            ->where('waktu', '>=', now())
+            ->orderBy('waktu')
+            ->take(6)
+            ->get();
+        $jadwalMendatang->each(function (Jadwal $jadwal) use ($dosen) {
+            $jadwal->peran_dosen = $this->scheduleRole($jadwal, $dosen);
+        });
         $suratPembimbing = $this->adviseesFor($dosen)
             ->with('mahasiswa')
             ->whereNotNull('sk_pembimbing_file')
@@ -52,6 +62,7 @@ class DosenDashboardController extends Controller
             'jadwalHariIni' => $jadwalHariIni,
             'mahasiswaTerbaru' => $mahasiswaTerbaru,
             'suratKeputusan' => $suratPembimbing->concat($suratPenguji),
+            'jadwalMendatang' => $jadwalMendatang,
         ]);
     }
 
@@ -141,7 +152,12 @@ class DosenDashboardController extends Controller
             ]);
         }
         foreach ($tugasAkhir->jadwals as $jadwal) {
-            if ($jadwal->sk_tim_penguji_file && $jadwal->penguji->contains('id', $dosen->id)) {
+            if (
+                $jadwal->sk_tim_penguji_file
+                && $jadwal->isPenguji($dosen)
+                && ! in_array('Pembimbing I', $roles, true)
+                && ! in_array('Pembimbing II', $roles, true)
+            ) {
                 $suratKeputusan->push([
                     'label' => 'SK Tim Penguji - '.($jadwal->jenis === 'sidang' ? 'Sidang' : 'Sempro'),
                     'jenis' => 'penguji',
@@ -204,7 +220,7 @@ class DosenDashboardController extends Controller
                 'mahasiswa' => $task->mahasiswa->name,
                 'nomor' => $task->sk_pembimbing_nomor,
             ]);
-        $skPenguji = $this->examinerSchedulesFor($dosen)
+        $skPenguji = $this->examinerSkSchedulesFor($dosen)
             ->with('mahasiswa')
             ->whereNotNull('sk_tim_penguji_file')
             ->get()
@@ -248,67 +264,351 @@ class DosenDashboardController extends Controller
     public function keterlibatan(Request $request)
     {
         $dosen = Auth::user();
+        $period = $this->keterlibatanPeriod($request);
+        $data = $this->keterlibatanData($dosen, $period);
+
+        return view('dosen.keterlibatan', [
+            ...$data,
+            'period' => $period,
+        ]);
+    }
+
+    public function exportKeterlibatan(Request $request)
+    {
+        $period = $this->keterlibatanPeriod($request);
+        $rows = $this->keterlibatanData(Auth::user(), $period)['rows'];
+        $filename = $period['type'] === 'semua'
+            ? 'rekap-keterlibatan-semua-data.csv'
+            : 'rekap-keterlibatan-'.$period['type'].'-'.$period['value'].'.csv';
+
+        return response()->streamDownload(function () use ($period, $rows) {
+            $stream = fopen('php://output', 'wb');
+
+            if ($stream === false) {
+                throw new \RuntimeException('Gagal membuat berkas ekspor rekap keterlibatan.');
+            }
+
+            fwrite($stream, "\xEF\xBB\xBF");
+            fputcsv($stream, ['Periode', $period['label']]);
+            fputcsv($stream, []);
+            fputcsv($stream, ['Tanggal', 'Kategori', 'Peran/Jenis', 'Mahasiswa', 'Judul Tugas Akhir', 'SK terkait', 'Keterangan', 'Tautan']);
+
+            foreach ($rows as $row) {
+                $skDetails = collect($row['sk'] ?? [])
+                    ->map(function (array $sk) {
+                        $date = $sk['tanggal']?->format('Y-m-d') ?? '-';
+                        $link = $sk['download_url'] ? '; Unduh: '.url($sk['download_url']) : '';
+
+                        return $sk['label'].'; Nomor: '.$sk['nomor'].'; Tanggal: '.$date.$link;
+                    })
+                    ->implode(' | ');
+                $values = [
+                    $row['tanggal']->format('Y-m-d'),
+                    $row['kategori'],
+                    $row['peran'],
+                    $row['mahasiswa'],
+                    $row['judul'],
+                    $skDetails,
+                    $row['keterangan'],
+                    $row['download_url'] ? url($row['download_url']) : '',
+                ];
+
+                fputcsv($stream, array_map(
+                    fn (string $value) => $this->csvSafeValue($value),
+                    $values
+                ));
+            }
+
+            fclose($stream);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function keterlibatanPeriod(Request $request): array
+    {
+        $type = $request->input('tipe_periode', 'bulan');
+        $rules = [
+            'tipe_periode' => ['nullable', Rule::in(['bulan', 'tahun', 'semua'])],
+            'periode' => $type === 'tahun'
+                ? ['nullable', 'integer', 'digits:4', 'between:1900,2100']
+                : ($type === 'semua' ? ['nullable'] : ['nullable', 'date_format:Y-m']),
+        ];
+        $filters = $request->validate($rules);
+        $type = $filters['tipe_periode'] ?? 'bulan';
+        if ($type === 'semua') {
+            return [
+                'type' => 'semua',
+                'value' => 'semua',
+                'start' => null,
+                'end' => null,
+                'label' => 'Seluruh Periode',
+            ];
+        }
+
+        $value = $filters['periode'] ?? ($type === 'tahun' ? now()->format('Y') : now()->format('Y-m'));
         $monthNames = [
             1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
             'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
         ];
-        $periods = $this->schedulesFor($dosen)
-            ->whereNotNull('waktu')
-            ->get(['waktu'])
-            ->mapWithKeys(fn (Jadwal $item) => [
-                $item->waktu->format('Y-m') => 'Wisuda '
-                    .$monthNames[(int) $item->waktu->format('n')]
-                    .' '.$item->waktu->format('Y'),
-            ])
-            ->sortKeysDesc();
-        $filters = $request->validate([
-            'periode' => ['nullable', 'date_format:Y-m', Rule::in($periods->keys()->all())],
-        ]);
-        $periode = $filters['periode'] ?? $periods->keys()->first();
-        $jadwalQuery = $this->schedulesFor($dosen)
-            ->whereNotNull('waktu')
-            ->with(['mahasiswa', 'tugasAkhir', 'penguji']);
 
-        if ($periode) {
-            $periodStart = Carbon::createFromFormat('Y-m', $periode)->startOfMonth();
-            $periodEnd = (clone $periodStart)->endOfMonth();
-            $jadwalQuery->whereBetween('waktu', [$periodStart, $periodEnd]);
+        if ($type === 'tahun') {
+            $start = Carbon::createFromDate((int) $value, 1, 1)->startOfDay();
+            $end = (clone $start)->endOfYear();
+            $label = 'Tahun '.$value;
+        } else {
+            $start = Carbon::createFromFormat('Y-m', $value)->startOfMonth();
+            $end = (clone $start)->endOfMonth();
+            $label = 'Bulan '.$monthNames[(int) $start->format('n')].' '.$start->format('Y');
         }
 
-        $rows = $jadwalQuery->orderBy('waktu')->get()->flatMap(function (Jadwal $item) use ($dosen) {
-            $participations = [];
+        return compact('type', 'value', 'start', 'end', 'label');
+    }
+
+    private function keterlibatanData(User $dosen, array $period): array
+    {
+        $studentRows = $this->studentRows($dosen);
+        $studentTaskIds = $studentRows
+            ->map(fn (array $row) => $row['tugasAkhir']->id)
+            ->unique()
+            ->values();
+        $jadwalQuery = $this->schedulesFor($dosen)
+            ->with(['mahasiswa', 'tugasAkhir', 'penguji']);
+        if ($period['start'] && $period['end']) {
+            $jadwalQuery->whereNotNull('waktu')
+                ->whereBetween('waktu', [$period['start'], $period['end']]);
+        }
+        $rows = collect();
+        $skIds = collect();
+        $taskIdsInPeriod = [];
+        $scheduleIdsInPeriod = [];
+        $taskSkAttached = [];
+
+        foreach ($jadwalQuery->orderBy('waktu')->get() as $item) {
             $task = $item->tugasAkhir;
+            $roles = [];
 
             if ((int) $task?->dosen_pembimbing_1 === (int) $dosen->id) {
-                $participations[] = ['jadwal' => $item, 'peran' => 'Pembimbing I'];
+                $roles[] = 'Pembimbing I';
             }
             if ((int) $task?->dosen_pembimbing_2 === (int) $dosen->id) {
-                $participations[] = ['jadwal' => $item, 'peran' => 'Pembimbing II'];
+                $roles[] = 'Pembimbing II';
             }
             if (
-                $item->penguji->contains('id', $dosen->id)
-                || trim((string) $item->dosen_penguji) === $dosen->name
+                $item->isPenguji($dosen)
             ) {
-                $participations[] = [
-                    'jadwal' => $item,
-                    'peran' => $item->jenis === 'sidang' ? 'Penguji Sidang' : 'Penguji Sempro',
+                $roles[] = $item->jenis === 'sidang' ? 'Penguji Sidang' : 'Penguji Sempro';
+            }
+
+            if ($roles === []) {
+                continue;
+            }
+
+            $taskId = $task?->id;
+            $taskIdsInPeriod[$taskId] = true;
+            $scheduleIdsInPeriod[$item->id] = true;
+            $supervisorRoleIndex = array_search('Pembimbing I', $roles, true);
+            if ($supervisorRoleIndex === false) {
+                $supervisorRoleIndex = array_search('Pembimbing II', $roles, true);
+            }
+            $examinerRole = $item->jenis === 'sidang' ? 'Penguji Sidang' : 'Penguji Sempro';
+            $examinerRoleIndex = array_search($examinerRole, $roles, true);
+            $taskSk = null;
+            $scheduleSk = null;
+
+            if ($task?->sk_pembimbing_file && ! isset($taskSkAttached[$task->id])) {
+                $skKey = 'pembimbing-'.$task->id;
+                $skIds->put($skKey, true);
+                $taskSkAttached[$task->id] = true;
+                $taskSk = [
+                    'label' => 'SK Pembimbing',
+                    'nomor' => $task->sk_pembimbing_nomor ?: '-',
+                    'tanggal' => $task->sk_pembimbing_tanggal,
+                    'download_url' => route('surat-keputusan.download', [
+                        'jenis' => 'pembimbing',
+                        'id' => $task->id,
+                    ]),
+                ];
+            }
+            $isSupervisor = (int) $task?->dosen_pembimbing_1 === (int) $dosen->id
+                || (int) $task?->dosen_pembimbing_2 === (int) $dosen->id;
+            if ($item->sk_tim_penguji_file && $item->isPenguji($dosen) && ! $isSupervisor) {
+                $skKey = 'penguji-'.$item->id;
+                $skIds->put($skKey, true);
+                $scheduleSk = [
+                    'label' => 'SK Tim Penguji',
+                    'nomor' => $item->sk_tim_penguji_nomor ?: '-',
+                    'tanggal' => $item->sk_tim_penguji_tanggal,
+                    'download_url' => route('surat-keputusan.download', [
+                        'jenis' => 'penguji',
+                        'id' => $item->id,
+                    ]),
                 ];
             }
 
-            return $participations;
-        })->values();
+            foreach ($roles as $index => $role) {
+                $roleSk = [];
+                if ($taskSk && $supervisorRoleIndex !== false && $index === $supervisorRoleIndex) {
+                    $roleSk[] = $taskSk;
+                }
+                if ($scheduleSk && $examinerRoleIndex !== false && $index === $examinerRoleIndex) {
+                    $roleSk[] = $scheduleSk;
+                }
 
-        return view('dosen.keterlibatan', [
+                $rows->push([
+                    'kategori' => 'Jadwal',
+                    'peran' => $role,
+                    'mahasiswa' => $item->mahasiswa?->name ?? '-',
+                    'judul' => $task?->judul ?? '-',
+                    'keterangan' => trim(ucfirst($item->jenis).' · '.(string) $item->lokasi, ' ·'),
+                    'tanggal' => $item->waktu ?? $item->sk_tim_penguji_tanggal?->startOfDay() ?? $item->created_at,
+                    'download_url' => null,
+                    'sk' => $roleSk,
+                    'task_id' => $taskId,
+                    'sk_schedule_id' => $item->id,
+                ]);
+            }
+        }
+
+        $taskSkQuery = TugasAkhir::with('mahasiswa')
+            ->whereIn('id', $studentTaskIds)
+            ->whereNotNull('sk_pembimbing_file');
+        if ($period['start'] && $period['end']) {
+            $taskSkQuery->whereBetween('sk_pembimbing_tanggal', [
+                $period['start']->toDateString(),
+                $period['end']->toDateString(),
+            ]);
+        }
+        $taskSkQuery->get()
+            ->each(function (TugasAkhir $task) use ($rows, $skIds, $taskIdsInPeriod) {
+                $skKey = 'pembimbing-'.$task->id;
+                $skIds->put($skKey, true);
+                $sk = [
+                    'label' => 'SK Pembimbing',
+                    'nomor' => $task->sk_pembimbing_nomor ?: '-',
+                    'tanggal' => $task->sk_pembimbing_tanggal ?? $task->created_at,
+                    'download_url' => route('surat-keputusan.download', [
+                        'jenis' => 'pembimbing',
+                        'id' => $task->id,
+                    ]),
+                ];
+
+                if (isset($taskIdsInPeriod[$task->id])) {
+                    $index = $rows->search(fn (array $row) => $row['task_id'] === $task->id
+                        && in_array($row['peran'], ['Pembimbing I', 'Pembimbing II'], true));
+                    if ($index !== false) {
+                        if (! collect($rows[$index]['sk'])->contains('label', 'SK Pembimbing')) {
+                            $rows[$index]['sk'][] = $sk;
+                        }
+
+                        return;
+                    }
+                }
+
+                $rows->push([
+                    'kategori' => 'SK',
+                    'peran' => 'SK Pembimbing',
+                    'mahasiswa' => $task->mahasiswa?->name ?? '-',
+                    'judul' => $task->judul ?? '-',
+                    'keterangan' => '',
+                    'tanggal' => $task->sk_pembimbing_tanggal ?? $task->created_at,
+                    'download_url' => null,
+                    'sk' => [$sk],
+                    'task_id' => $task->id,
+                ]);
+            });
+
+        $examinerSkQuery = $this->examinerSkSchedulesFor($dosen)
+            ->with(['mahasiswa', 'tugasAkhir'])
+            ->whereNotNull('sk_tim_penguji_file');
+        if ($period['start'] && $period['end']) {
+            $examinerSkQuery->whereBetween('sk_tim_penguji_tanggal', [
+                $period['start']->toDateString(),
+                $period['end']->toDateString(),
+            ]);
+        }
+        $examinerSkQuery->get()
+            ->each(function (Jadwal $item) use ($rows, $skIds, $scheduleIdsInPeriod) {
+                $skKey = 'penguji-'.$item->id;
+                $skIds->put($skKey, true);
+                $sk = [
+                    'label' => 'SK Tim Penguji',
+                    'nomor' => $item->sk_tim_penguji_nomor ?: '-',
+                    'tanggal' => $item->sk_tim_penguji_tanggal ?? $item->waktu ?? $item->created_at,
+                    'download_url' => route('surat-keputusan.download', [
+                        'jenis' => 'penguji',
+                        'id' => $item->id,
+                    ]),
+                ];
+
+                if (isset($scheduleIdsInPeriod[$item->id])) {
+                    $examinerRole = $item->jenis === 'sidang' ? 'Penguji Sidang' : 'Penguji Sempro';
+                    $index = $rows->search(fn (array $row) => ($row['sk_schedule_id'] ?? null) === $item->id
+                        && $row['peran'] === $examinerRole);
+                    if ($index !== false) {
+                        if (! collect($rows[$index]['sk'])->contains('label', 'SK Tim Penguji')) {
+                            $rows[$index]['sk'][] = $sk;
+                        }
+
+                        return;
+                    }
+                }
+
+                $rows->push([
+                    'kategori' => 'SK',
+                    'peran' => 'SK Tim Penguji',
+                    'mahasiswa' => $item->mahasiswa?->name ?? '-',
+                    'judul' => $item->tugasAkhir?->judul ?? '-',
+                    'keterangan' => '',
+                    'tanggal' => $item->sk_tim_penguji_tanggal ?? $item->waktu ?? $item->created_at,
+                    'download_url' => null,
+                    'sk' => [$sk],
+                    'task_id' => $item->tugas_akhir_id,
+                ]);
+            });
+
+        $studentIds = $studentRows
+            ->map(fn (array $row) => $row['tugasAkhir']->user_id)
+            ->merge($this->schedulesFor($dosen)->whereNotNull('user_id')->pluck('user_id'))
+            ->unique()
+            ->values();
+        $documentsQuery = Document::with(['user', 'tugasAkhir'])
+            ->whereIn('user_id', $studentIds);
+        if ($period['start'] && $period['end']) {
+            $documentsQuery->whereBetween('created_at', [$period['start'], $period['end']]);
+        }
+        $documentsQuery->orderBy('created_at')
+            ->get()
+            ->each(function (Document $document) use ($rows) {
+                $rows->push([
+                    'kategori' => 'Dokumen',
+                    'peran' => $document->nama_dokumen,
+                    'mahasiswa' => $document->user?->name ?? '-',
+                    'judul' => $document->tugasAkhir?->judul ?? '-',
+                    'keterangan' => $document->file_name.' · '.ucfirst($document->status),
+                    'tanggal' => $document->created_at,
+                    'download_url' => route('dosen.dokumen.download', $document),
+                    'sk' => [],
+                    'task_id' => $document->tugas_akhir_id,
+                ]);
+            });
+
+        $rows = $rows->sortBy(fn (array $row) => $row['tanggal']?->timestamp ?? 0)->values();
+
+        return [
             'rows' => $rows,
-            'periods' => $periods,
-            'periode' => $periode,
             'summary' => [
                 'pembimbing_1' => $rows->where('peran', 'Pembimbing I')->count(),
                 'pembimbing_2' => $rows->where('peran', 'Pembimbing II')->count(),
                 'penguji_sempro' => $rows->where('peran', 'Penguji Sempro')->count(),
                 'penguji_sidang' => $rows->where('peran', 'Penguji Sidang')->count(),
+                'sk' => $skIds->count(),
+                'dokumen' => $rows->where('kategori', 'Dokumen')->count(),
             ],
-        ]);
+        ];
+    }
+
+    private function csvSafeValue(string $value): string
+    {
+        return preg_match('/^\s*[=+\-@]/u', $value) ? "'".$value : $value;
     }
 
     private function adviseesFor(User $dosen): Builder
@@ -321,19 +621,32 @@ class DosenDashboardController extends Controller
 
     private function examinerSchedulesFor(User $dosen): Builder
     {
+        $legacyScheduleIds = $this->legacyExaminerScheduleIds($dosen);
+
         return Jadwal::whereIn('jenis', ['sempro', 'sidang'])
-            ->where(function (Builder $query) use ($dosen) {
+            ->where(function (Builder $query) use ($dosen, $legacyScheduleIds) {
                 $query->whereHas('penguji', fn (Builder $query) => $query->where('users.id', $dosen->id))
-                    ->orWhere('dosen_penguji', $dosen->name);
+                    ->orWhereIn('id', $legacyScheduleIds);
+            });
+    }
+
+    private function examinerSkSchedulesFor(User $dosen): Builder
+    {
+        return $this->examinerSchedulesFor($dosen)
+            ->whereDoesntHave('tugasAkhir', function (Builder $query) use ($dosen) {
+                $query->where('dosen_pembimbing_1', $dosen->id)
+                    ->orWhere('dosen_pembimbing_2', $dosen->id);
             });
     }
 
     private function schedulesFor(User $dosen): Builder
     {
+        $legacyScheduleIds = $this->legacyExaminerScheduleIds($dosen);
+
         return Jadwal::whereIn('jenis', ['sempro', 'sidang'])
-            ->where(function (Builder $query) use ($dosen) {
+            ->where(function (Builder $query) use ($dosen, $legacyScheduleIds) {
                 $query->whereHas('penguji', fn (Builder $query) => $query->where('users.id', $dosen->id))
-                    ->orWhere('dosen_penguji', $dosen->name)
+                    ->orWhereIn('id', $legacyScheduleIds)
                     ->orWhereHas('tugasAkhir', function (Builder $query) use ($dosen) {
                         $query->where('dosen_pembimbing_1', $dosen->id)
                             ->orWhere('dosen_pembimbing_2', $dosen->id);
@@ -341,13 +654,25 @@ class DosenDashboardController extends Controller
             });
     }
 
+    private function legacyExaminerScheduleIds(User $dosen): array
+    {
+        return Jadwal::whereIn('jenis', ['sempro', 'sidang'])
+            ->whereNotNull('dosen_penguji')
+            ->whereRaw('LOWER(dosen_penguji) LIKE ?', ['%'.mb_strtolower($dosen->name).'%'])
+            ->with('penguji')
+            ->get()
+            ->filter(fn (Jadwal $schedule) => $schedule->isPenguji($dosen))
+            ->pluck('id')
+            ->all();
+    }
+
     private function studentRows(User $dosen, string $jenis = 'semua', string $search = '')
     {
-        $examinerTaskIds = $this->examinerSchedulesFor($dosen)
+        $examinerSchedules = $this->examinerSchedulesFor($dosen)
             ->whereNotNull('tugas_akhir_id')
-            ->distinct()
-            ->pluck('tugas_akhir_id')
-            ->all();
+            ->get(['tugas_akhir_id', 'jenis'])
+            ->groupBy('tugas_akhir_id');
+        $examinerTaskIds = $examinerSchedules->keys()->all();
         $query = TugasAkhir::with([
             'mahasiswa',
             'dosenPembimbing1',
@@ -379,11 +704,15 @@ class DosenDashboardController extends Controller
             });
         }
 
-        return $query->latest()->get()->map(function (TugasAkhir $task) use ($dosen, $examinerTaskIds) {
+        return $query->latest()->get()->map(function (TugasAkhir $task) use ($dosen, $examinerSchedules) {
+            $examinerTypes = $examinerSchedules->get($task->id, collect())
+                ->pluck('jenis')
+                ->unique()
+                ->all();
             $roles = $this->taskRoles(
                 $task,
                 $dosen,
-                in_array($task->id, $examinerTaskIds)
+                $examinerTypes
             );
             $sempro = $task->jadwals->where('jenis', 'sempro')->first();
             $sidang = $task->jadwals->where('jenis', 'sidang')->first();
@@ -396,7 +725,7 @@ class DosenDashboardController extends Controller
         })->values();
     }
 
-    private function taskRoles(TugasAkhir $task, User $dosen, ?bool $isExaminer = null): array
+    private function taskRoles(TugasAkhir $task, User $dosen, ?array $examinerTypes = null): array
     {
         $roles = [];
         if ((int) $task->dosen_pembimbing_1 === (int) $dosen->id) {
@@ -405,9 +734,14 @@ class DosenDashboardController extends Controller
         if ((int) $task->dosen_pembimbing_2 === (int) $dosen->id) {
             $roles[] = 'Pembimbing II';
         }
-        $isExaminer ??= $this->examinerSchedulesFor($dosen)->where('tugas_akhir_id', $task->id)->exists();
-        if ($isExaminer) {
-            $roles[] = 'Penguji';
+        $examinerTypes ??= $this->examinerSchedulesFor($dosen)
+            ->where('tugas_akhir_id', $task->id)
+            ->pluck('jenis')
+            ->all();
+        foreach (array_unique($examinerTypes) as $jenis) {
+            if (in_array($jenis, ['sempro', 'sidang'], true)) {
+                $roles[] = $jenis === 'sidang' ? 'Penguji Sidang' : 'Penguji Sempro';
+            }
         }
 
         return $roles;
@@ -441,16 +775,17 @@ class DosenDashboardController extends Controller
     private function scheduleRole(Jadwal $jadwal, User $dosen): string
     {
         $roles = [];
+        $isPembimbing = (int) $jadwal->tugasAkhir?->dosen_pembimbing_1 === (int) $dosen->id
+            || (int) $jadwal->tugasAkhir?->dosen_pembimbing_2 === (int) $dosen->id;
+
         if ((int) $jadwal->tugasAkhir?->dosen_pembimbing_1 === (int) $dosen->id) {
             $roles[] = 'Pembimbing I';
         }
         if ((int) $jadwal->tugasAkhir?->dosen_pembimbing_2 === (int) $dosen->id) {
             $roles[] = 'Pembimbing II';
         }
-        if (
-            $jadwal->penguji->contains('id', $dosen->id)
-            || trim((string) $jadwal->dosen_penguji) === $dosen->name
-        ) {
+        if ($isPembimbing || $jadwal->penguji->contains('id', $dosen->id)
+            || trim((string) $jadwal->dosen_penguji) === $dosen->name) {
             $roles[] = 'Penguji';
         }
 

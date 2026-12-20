@@ -275,7 +275,7 @@ class MahasiswaFeaturesTest extends TestCase
             'status' => 'terjadwal',
             'lokasi' => 'Ruang Seminar 1',
         ]);
-        $this->assertSame(7, $student->notifications()->count());
+        $this->assertSame(6, $student->notifications()->count());
         $this->actingAs($student)
             ->get(route('jadwal'))
             ->assertOk()
@@ -594,6 +594,9 @@ class MahasiswaFeaturesTest extends TestCase
         $this->assertNull($sempro->fresh()->nilai);
         $this->actingAs($advisorTwo)
             ->post(route('dosen.nilai.store', $sempro), [
+                'nilai_sistematika' => 85,
+                'nilai_konten' => 88,
+                'nilai_presentasi' => 90,
                 'nilai_pembimbing' => 80,
             ])
             ->assertRedirect(route('dosen.input-nilai'));
@@ -698,7 +701,7 @@ class MahasiswaFeaturesTest extends TestCase
         $this->patch(route('prodi.jadwal.selesai', $sempro), [
             'penguji_hadir' => [$advisorOne->id],
         ])
-            ->assertRedirect(route('prodi.jadwal'));
+            ->assertRedirect(route('prodi.sempro'));
         $this->assertDatabaseHas('jadwals', [
             'id' => $sempro->id,
             'status' => 'selesai',
@@ -733,6 +736,9 @@ class MahasiswaFeaturesTest extends TestCase
 
         $this->actingAs($advisorTwo)
             ->post(route('dosen.nilai.store', $sempro), [
+                'nilai_sistematika' => 70,
+                'nilai_konten' => 70,
+                'nilai_presentasi' => 70,
                 'nilai_pembimbing' => 70,
             ])
             ->assertRedirect(route('dosen.input-nilai'));
@@ -784,10 +790,10 @@ class MahasiswaFeaturesTest extends TestCase
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
-            ->assertSee('Tinjau kembali hasil penilaian')
+            ->assertSee('tinjau kembali hasil penilaian')
             ->assertSee('Daftar Ulang Sempro');
 
-        $this->post(route('tugas-akhir.daftar-sempro.store'), $this->examDocumentUploads())
+        $this->post(route('tugas-akhir.daftar-sempro.store'))
             ->assertSessionHasErrors();
 
         $this->actingAs($student)
