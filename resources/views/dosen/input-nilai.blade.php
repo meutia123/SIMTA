@@ -8,7 +8,7 @@
 <section class="rounded-xl border border-gray-200 bg-white p-5">
     <h1 class="text-lg font-bold">Input Nilai</h1>
     <p class="mt-1 text-sm text-gray-500">
-        Penguji yang hadir mengisi komponen A, B, dan C. Dosen pembimbing mengisi komponen D.
+        Dosen pembimbing mengisi komponen A, B, C, dan D. Penguji yang bukan pembimbing mengisi komponen A, B, dan C.
         Nilai akhir dihitung setelah seluruh penilaian yang diperlukan terkumpul.
     </p>
 
@@ -102,6 +102,6 @@
 </section>
 
 <p class="mt-4 rounded-lg bg-[#f5f3fb] px-4 py-3 text-xs text-gray-500">
-    Nilai akhir akan dikirim ke Prodi untuk divalidasi setelah nilai seluruh penguji yang hadir dan dosen pembimbing terkumpul.
+    Nilai akhir akan dikirim ke Prodi untuk divalidasi setelah nilai seluruh penguji yang hadir, termasuk pembimbing, terkumpul.
 </p>
 @endsection

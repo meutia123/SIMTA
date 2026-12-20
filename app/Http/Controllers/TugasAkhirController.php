@@ -135,7 +135,7 @@ class TugasAkhirController extends Controller
         $latestSidang = $sidang->first();
         $semproLulus = $latestSempro?->status === 'selesai'
             && $latestSempro->nilaiTervalidasi()
-            && $latestSempro->hasil === 'Lulus';
+            && $latestSempro->hasilLulus();
         $adaPendaftaranAktif = $latestSidang && $this->examStillActive($latestSidang);
 
         return view('mahasiswa.daftar-sidang', compact('tugasAkhir', 'sidang', 'sempro', 'semproLulus', 'adaPendaftaranAktif'));
@@ -190,9 +190,9 @@ class TugasAkhirController extends Controller
                 !$latestSempro
                 || $latestSempro->status !== 'selesai'
                 || !$latestSempro->nilaiTervalidasi()
-                || $latestSempro->hasil !== 'Lulus'
+                || ! $latestSempro->hasilLulus()
             ) {
-                return redirect()->route($route)->withErrors('Sempro terbaru harus selesai dan nilainya divalidasi Prodi dengan hasil Lulus sebelum mendaftar Sidang/Komprehensif.');
+                return redirect()->route($route)->withErrors('Sempro terbaru harus selesai dan nilainya divalidasi Prodi dengan hasil lulus sebelum mendaftar Sidang/Komprehensif.');
             }
         }
 

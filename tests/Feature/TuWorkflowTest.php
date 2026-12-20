@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Jadwal;
 use App\Models\Document;
+use App\Models\Jadwal;
 use App\Models\TugasAkhir;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,6 +66,7 @@ class TuWorkflowTest extends TestCase
         $otherStudent = User::factory()->create(['role' => 'mahasiswa']);
         $tu = User::factory()->create(['role' => 'tu']);
         $advisor = User::factory()->create(['role' => 'dosen']);
+        $examiner = User::factory()->create(['role' => 'dosen']);
         $task = TugasAkhir::create([
             'user_id' => $student->id,
             'judul' => 'Sistem Informasi',
@@ -80,7 +81,7 @@ class TuWorkflowTest extends TestCase
             'jenis' => 'sempro',
             'status' => 'terjadwal',
             'waktu' => now()->addDay(),
-            'dosen_penguji' => $advisor->name,
+            'dosen_penguji' => $examiner->name,
             'sk_tim_penguji_diminta_at' => now(),
         ]);
 
@@ -117,11 +118,15 @@ class TuWorkflowTest extends TestCase
             ->get(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))
             ->assertOk();
         $this->get(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]))
-            ->assertOk();
+            ->assertForbidden();
         $this->get(route('dosen.dashboard'))
             ->assertOk()
-            ->assertSee('SK Terkait')
-            ->assertSee(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]));
+            ->assertDontSee('SK Terkait')
+            ->assertDontSee(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]));
+
+        $this->actingAs($examiner)
+            ->get(route('surat-keputusan.download', ['jenis' => 'penguji', 'id' => $schedule->id]))
+            ->assertOk();
 
         $this->actingAs($otherStudent)
             ->get(route('surat-keputusan.download', ['jenis' => 'pembimbing', 'id' => $task->id]))

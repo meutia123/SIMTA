@@ -85,7 +85,7 @@ class DosenNilaiController extends Controller
         });
 
         $pesan = $lengkap
-            ? 'Seluruh nilai penguji yang hadir dan pembimbing sudah terkumpul. Nilai akhir dikirim untuk menunggu validasi Prodi.'
+            ? 'Seluruh nilai penguji yang hadir (termasuk pembimbing) sudah terkumpul. Nilai akhir dikirim untuk menunggu validasi Prodi.'
             : 'Penilaian Anda berhasil disimpan. Sistem masih menunggu penilaian dosen lain yang diperlukan.';
 
         return redirect()->route('dosen.input-nilai')->with('success', $pesan);
@@ -134,6 +134,7 @@ class DosenNilaiController extends Controller
             }
 
             $jadwal->update($changes);
+
             return false;
         }
 
@@ -187,30 +188,35 @@ class DosenNilaiController extends Controller
         $jadwal->loadMissing('penguji');
 
         if ($jadwal->penguji->isNotEmpty()) {
-            return $jadwal->penguji
+            $pengujiIds = $jadwal->penguji
                 ->filter(fn (User $dosen) => (bool) ($dosen->pivot->hadir ?? true))
                 ->pluck('id')
                 ->map(fn ($id) => (int) $id)
-                ->unique()
                 ->values();
+        } else {
+            // Kompatibilitas jadwal lama: nama dosen dipisahkan dengan "/" atau ";".
+            $namaPenguji = preg_split(
+                '/\s*(?:\/|;|\r?\n)\s*/u',
+                (string) $jadwal->dosen_penguji,
+                -1,
+                PREG_SPLIT_NO_EMPTY
+            );
+
+            $pengujiIds = empty($namaPenguji)
+                ? collect()
+                : User::where('role', 'dosen')
+                    ->whereIn('name', array_map('trim', $namaPenguji))
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id);
         }
 
-        // Kompatibilitas jadwal lama: nama dosen dipisahkan dengan "/" atau ";".
-        $namaPenguji = preg_split(
-            '/\s*(?:\/|;|\r?\n)\s*/u',
-            (string) $jadwal->dosen_penguji,
-            -1,
-            PREG_SPLIT_NO_EMPTY
-        );
+        $pembimbingIds = collect([
+            $jadwal->tugasAkhir?->dosen_pembimbing_1,
+            $jadwal->tugasAkhir?->dosen_pembimbing_2,
+        ])->filter()->map(fn ($id) => (int) $id);
 
-        if (empty($namaPenguji)) {
-            return collect();
-        }
-
-        return User::where('role', 'dosen')
-            ->whereIn('name', array_map('trim', $namaPenguji))
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
+        return $pengujiIds
+            ->merge($pembimbingIds)
             ->unique()
             ->values();
     }
@@ -218,10 +224,11 @@ class DosenNilaiController extends Controller
     private function roleFlags(Jadwal $jadwal): array
     {
         $dosen = Auth::user();
+        $pembimbing = $jadwal->isPembimbing($dosen);
 
         return [
-            'penguji' => $jadwal->isPenguji($dosen),
-            'pembimbing' => $jadwal->isPembimbing($dosen),
+            'penguji' => $jadwal->isPenguji($dosen) || $pembimbing,
+            'pembimbing' => $pembimbing,
         ];
     }
 

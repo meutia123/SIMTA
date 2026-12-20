@@ -394,7 +394,6 @@ class MahasiswaFeaturesTest extends TestCase
             'topik' => 'Data Mining',
             'status' => 'Disetujui',
             'dosen_pembimbing_1' => $dosen->id,
-            'dosen_pembimbing_2' => User::factory()->create(['role' => 'dosen'])->id,
         ]);
         $sempro = Jadwal::create([
             'user_id' => $student->id,
@@ -412,30 +411,30 @@ class MahasiswaFeaturesTest extends TestCase
 
         $this->actingAs($dosen)
             ->post(route('dosen.nilai.store', $sempro), [
+                'nilai_sistematika' => 85,
+                'nilai_konten' => 88,
                 'nilai_presentasi' => 101,
-                'nilai_naskah' => 88,
-                'nilai_penguasaan' => 90,
-                'hasil' => 'Lulus',
+                'nilai_pembimbing' => 80,
             ])
             ->assertSessionHasErrors('nilai_presentasi');
 
         $this->actingAs($dosen)
             ->post(route('dosen.nilai.store', $sempro), [
-                'nilai_presentasi' => 85,
-                'nilai_naskah' => 88,
-                'nilai_penguasaan' => 90,
-                'hasil' => 'Lulus',
+                'nilai_sistematika' => 85,
+                'nilai_konten' => 88,
+                'nilai_presentasi' => 90,
+                'nilai_pembimbing' => 80,
             ])
-            ->assertRedirect(route('dosen.jadwal'));
+            ->assertRedirect(route('dosen.input-nilai'));
 
         $this->assertSame('menunggu_validasi', $sempro->fresh()->status_validasi_nilai);
-        $this->assertEquals(87.67, (float) $sempro->fresh()->nilai);
+        $this->assertEquals(85.8, (float) $sempro->fresh()->nilai);
 
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
             ->assertSee('Menunggu Validasi Prodi')
-            ->assertDontSee('87.67');
+            ->assertDontSee('85.8');
 
         $this->actingAs($prodi)
             ->get(route('prodi.validasi-nilai', ['status' => 'menunggu_validasi']))
@@ -446,9 +445,9 @@ class MahasiswaFeaturesTest extends TestCase
         $this->get(route('prodi.validasi-nilai.show', $sempro))
             ->assertOk()
             ->assertSee('Presentasi')
-            ->assertSee('85.00')
-            ->assertSee('88.00')
-            ->assertSee('90.00');
+            ->assertSee('85,00')
+            ->assertSee('88,00')
+            ->assertSee('90,00');
 
         $this->patch(route('prodi.validasi-nilai.validate', $sempro))
             ->assertRedirect(route('prodi.validasi-nilai.show', $sempro));
@@ -457,8 +456,8 @@ class MahasiswaFeaturesTest extends TestCase
         $this->actingAs($student)
             ->get(route('tugas-akhir.daftar-sempro'))
             ->assertOk()
-            ->assertSee('Lulus')
-            ->assertSee('87.67');
+            ->assertSee('Diterima')
+            ->assertSee('85.8');
     }
 
     public function test_prodi_cannot_create_a_sempro_schedule_without_a_student_registration(): void
@@ -534,16 +533,25 @@ class MahasiswaFeaturesTest extends TestCase
 
         $this->actingAs($advisorOne)
             ->post(route('dosen.nilai.store', $sempro), [
-                'nilai_presentasi' => 80,
-                'nilai_naskah' => 80,
-                'nilai_penguasaan' => 80,
-                'hasil' => 'Lulus',
+                'nilai_sistematika' => 85,
+                'nilai_konten' => 85,
+                'nilai_presentasi' => 85,
+                'nilai_pembimbing' => 85,
             ])
-            ->assertRedirect(route('dosen.jadwal'));
+            ->assertRedirect(route('dosen.input-nilai'));
 
         $this->actingAs($student)
             ->post(route('tugas-akhir.daftar-sidang.store'))
             ->assertSessionHasErrors();
+
+        $this->actingAs($advisorTwo)
+            ->post(route('dosen.nilai.store', $sempro), [
+                'nilai_sistematika' => 85,
+                'nilai_konten' => 85,
+                'nilai_presentasi' => 85,
+                'nilai_pembimbing' => 85,
+            ])
+            ->assertRedirect(route('dosen.input-nilai'));
 
         $this->actingAs($prodi)
             ->patch(route('prodi.validasi-nilai.validate', $sempro));

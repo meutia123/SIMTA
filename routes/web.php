@@ -76,6 +76,7 @@ Route::middleware(['auth', 'role:dosen'])->group(function () {
     Route::get('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'edit'])->name('dosen.nilai');
     Route::post('/dosen/jadwal/{jadwal}/nilai', [DosenNilaiController::class, 'store'])->name('dosen.nilai.store');
     Route::get('/dosen/keterlibatan', [DosenDashboardController::class, 'keterlibatan'])->name('dosen.keterlibatan');
+    Route::get('/dosen/keterlibatan/export', [DosenDashboardController::class, 'exportKeterlibatan'])->name('dosen.keterlibatan.export');
     Route::get('/dosen/dokumen', [DosenDashboardController::class, 'dokumen'])->name('dosen.dokumen');
     Route::get('/dosen/dokumen/{document}/download', [DosenDashboardController::class, 'downloadDocument'])->name('dosen.dokumen.download');
     Route::get('/dosen/profil', [DosenProfileController::class, 'index'])->name('dosen.profil');
@@ -92,6 +93,7 @@ Route::middleware(['auth', 'role:prodi'])->group(function () {
     Route::get('/prodi/laporan', [ProdiMonitoringController::class, 'report'])->name('prodi.laporan');
     Route::get('/prodi/laporan/export', [ProdiMonitoringController::class, 'exportReport'])->name('prodi.laporan.export');
     Route::get('/prodi/rekap-dosen', [ProdiMonitoringController::class, 'lecturerInvolvement'])->name('prodi.rekap-dosen');
+    Route::get('/prodi/rekap-dosen/export', [ProdiMonitoringController::class, 'exportLecturerInvolvement'])->name('prodi.rekap-dosen.export');
     Route::get('/prodi/validasi-nilai', [ProdiValidasiNilaiController::class, 'index'])->name('prodi.validasi-nilai');
     Route::get('/prodi/validasi-nilai/{jadwal}', [ProdiValidasiNilaiController::class, 'show'])->name('prodi.validasi-nilai.show');
     Route::patch('/prodi/validasi-nilai/{jadwal}/validate', [ProdiValidasiNilaiController::class, 'validateGrade'])->name('prodi.validasi-nilai.validate');

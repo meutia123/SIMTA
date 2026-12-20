@@ -140,25 +140,5 @@
         </section>
     </div>
 
-    @if($suratKeputusan->isNotEmpty())
-        <section class="rounded-lg border border-gray-200 bg-white p-5">
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="font-bold">SK Terkait</h2>
-                <a href="{{ route('dosen.dokumen') }}" class="text-xs font-semibold text-[#841719] hover:underline">Semua SK &amp; dokumen →</a>
-            </div>
-            <div class="mt-3 divide-y divide-gray-100">
-                @foreach($suratKeputusan as $surat)
-                    <div class="flex flex-wrap items-center justify-between gap-3 py-3">
-                        <div>
-                            <p class="text-sm font-semibold">{{ $surat['label'] }}</p>
-                            <p class="mt-1 text-xs text-gray-500">{{ $surat['mahasiswa'] }}</p>
-                        </div>
-                        <a href="{{ route('surat-keputusan.download', ['jenis' => $surat['jenis'], 'id' => $surat['id']]) }}"
-                           class="text-sm font-semibold text-[#841719] hover:underline">Unduh</a>
-                    </div>
-                @endforeach
-            </div>
-        </section>
-    @endif
 </div>
 @endsection
