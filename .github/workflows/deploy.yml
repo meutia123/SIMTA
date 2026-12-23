@@ -53,6 +53,8 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./
           server-dir: /htdocs/
+          passive: true
+          timeout: 120
           exclude: |
             .git*
             .github/
