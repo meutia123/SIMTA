@@ -119,13 +119,12 @@ class AuthController extends Controller
             $request->session()->put('password_reset', [
                 'email' => $request->email,
                 'otp_hash' => Hash::make($otp),
-                'expires_at' => now()->addMinutes(10)->timestamp,
+                'expires_at' => now()->addMinutes(5)->timestamp,
                 'verified' => false,
             ]);
 
             return redirect()
                 ->route('verify-otp')
-                ->with('otp_debug', app()->environment(['local', 'testing']) ? $otp : null)
                 ->with('status', 'Kode OTP telah dikirim ke email Anda.');
         }
 
@@ -307,10 +306,11 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'nim' => 'required|string|max:50|unique:users,nim',
             'email' => 'required|email|unique:users,email',
+            'ktm' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'password' => [
                 'required',
                 'confirmed',
@@ -328,16 +328,26 @@ class AuthController extends Controller
             'email.required' => 'Email wajib diisi',
             'email.email' => 'Format email tidak valid',
             'email.unique' => 'Email sudah terdaftar',
+            'ktm.required' => 'Kartu Tanda Mahasiswa wajib diunggah.',
+            'ktm.file' => 'Kartu Tanda Mahasiswa harus berupa berkas yang valid.',
+            'ktm.mimes' => 'Kartu Tanda Mahasiswa harus berupa JPG, PNG, atau PDF.',
+            'ktm.max' => 'Ukuran Kartu Tanda Mahasiswa maksimal 5 MB.',
             'password.required' => 'Password wajib diisi',
             'password.confirmed' => 'Konfirmasi password tidak cocok',
         ]);
 
+        $ktmPath = $validated['ktm']->store('registration/ktm', 'local');
+        if ($ktmPath === false) {
+            throw new \RuntimeException('Kartu Tanda Mahasiswa gagal disimpan.');
+        }
+
         $user = User::create([
-            'name' => $request->name,
-            'nim' => $request->nim,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
+            'name' => $validated['name'],
+            'nim' => $validated['nim'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
             'role' => 'mahasiswa',
+            'ktm_path' => $ktmPath,
             'email_verified_at' => null,
             'account_status' => 'pending',
         ]);
@@ -345,7 +355,7 @@ class AuthController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('success', 'Registrasi berhasil. Verifikasi email Anda, lalu tunggu persetujuan TU sebelum menggunakan SIMTA.');
+            ->with('success', 'Registrasi berhasil. Verifikasi email Anda dan tunggu TU memvalidasi KTM serta menyetujui akun sebelum menggunakan SIMTA.');
     }
 
     public function logout(Request $request)

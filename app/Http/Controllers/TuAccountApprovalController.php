@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class TuAccountApprovalController extends Controller
 {
@@ -46,6 +47,11 @@ class TuAccountApprovalController extends Controller
         abort_unless($user->role === 'mahasiswa', 404);
         abort_if($user->account_status !== 'pending', 409, 'Akun ini tidak lagi menunggu persetujuan.');
         abort_unless($user->hasVerifiedEmail(), 422, 'Email harus diverifikasi sebelum akun disetujui.');
+        abort_unless(
+            $user->ktm_path && Storage::disk('local')->exists($user->ktm_path),
+            422,
+            'KTM harus tersedia dan divalidasi sebelum akun disetujui.'
+        );
 
         $user->forceFill([
             'account_status' => 'approved',
@@ -74,5 +80,19 @@ class TuAccountApprovalController extends Controller
         ])->save();
 
         return back()->with('success', 'Pendaftaran '.$user->name.' ditolak.');
+    }
+
+    public function downloadKtm(User $user)
+    {
+        abort_unless($user->role === 'mahasiswa', 404);
+        abort_unless(
+            $user->ktm_path && Storage::disk('local')->exists($user->ktm_path),
+            404
+        );
+
+        $extension = pathinfo($user->ktm_path, PATHINFO_EXTENSION);
+        $filename = 'ktm-'.$user->id.($extension !== '' ? '.'.$extension : '');
+
+        return Storage::disk('local')->download($user->ktm_path, $filename);
     }
 }

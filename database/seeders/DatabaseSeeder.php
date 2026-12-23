@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
                 'angkatan' => 2024,
                 'program_studi' => 'Sistem Informasi',
                 'no_hp' => '081373349490',
+                'account_status' => 'pending',
             ]
         );
 
@@ -32,6 +33,7 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Test User',
                 'password' => Hash::make('mhs123'),
                 'role' => 'mahasiswa',
+                'account_status' => 'pending',
             ]
         );
 
@@ -98,6 +100,7 @@ class DatabaseSeeder extends Seeder
                     'role' => 'mahasiswa',
                     'angkatan' => 2024,
                     'program_studi' => 'Sistem Informasi',
+                    'account_status' => 'pending',
                 ]
             );
 

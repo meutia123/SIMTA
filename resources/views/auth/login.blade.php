@@ -103,6 +103,13 @@
 
         </form>
 
+        <div class="text-center mt-4">
+            <span class="text-sm text-gray-600">Belum punya akun? </span>
+            <a href="{{ route('register') }}" class="text-[#841719] hover:underline text-sm font-semibold">
+                Daftar
+            </a>
+        </div>
+
     </div>
 
     <script>

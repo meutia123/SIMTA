@@ -22,11 +22,6 @@
         @if(session('status'))
             <div class="mb-4 rounded-lg bg-green-100 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
         @endif
-        @if(app()->environment(['local', 'testing']) && session('otp_debug'))
-            <div class="mb-4 rounded-lg bg-blue-100 px-4 py-3 text-sm text-blue-800">
-                Demo OTP: <strong>{{ session('otp_debug') }}</strong>
-            </div>
-        @endif
         @error('otp')
             <div class="mb-4 rounded-lg bg-red-100 px-4 py-3 text-sm text-red-700">{{ $message }}</div>
         @enderror

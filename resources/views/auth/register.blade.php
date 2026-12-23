@@ -28,7 +28,7 @@
             </div>
         @endif
 
-        <form action="{{ route('register') }}" method="POST" class="space-y-5">
+        <form action="{{ route('register') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
             @csrf
 
             <div>
@@ -102,6 +102,23 @@
                 </div>
 
                 @error('email')
+                    <p class="text-red-600 text-xs mt-2">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="ktm" class="block text-sm font-semibold text-black mb-2">
+                    Kartu Tanda Mahasiswa (KTM)
+                </label>
+                <p class="mb-2 text-xs text-gray-600">Unggah foto atau scan KTM berformat JPG, PNG, atau PDF. Maksimal 5 MB; berkas akan diperiksa TU.</p>
+                <input
+                    type="file"
+                    id="ktm"
+                    name="ktm"
+                    accept=".jpg,.jpeg,.png,.pdf"
+                    required
+                    class="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm">
+                @error('ktm')
                     <p class="text-red-600 text-xs mt-2">{{ $message }}</p>
                 @enderror
             </div>

@@ -22,6 +22,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         'email',
         'password',
         'role',
+        'ktm_path',
         'account_status',
         'account_approved_at',
         'account_approved_by',

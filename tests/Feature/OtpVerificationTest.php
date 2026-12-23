@@ -21,12 +21,25 @@ class OtpVerificationTest extends TestCase
         $this->post(route('password.email'), ['email' => $user->email])
             ->assertRedirect(route('verify-otp'));
 
-        $otp = session('otp_debug');
-        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $otp);
-        Notification::assertSentTo($user, PasswordResetOtp::class, function (PasswordResetOtp $notification, array $channels) use ($user, $otp): bool {
-            return in_array('mail', $channels, true)
-                && in_array($otp, $notification->toMail($user)->introLines, true);
-        });
+        Notification::assertSentTo($user, PasswordResetOtp::class);
+
+        // Get the sent OTP notification
+        $sent = Notification::sent($user, PasswordResetOtp::class);
+        $this->assertNotEmpty($sent);
+
+        $otp = null;
+        foreach ($sent as $notification) {
+            $mail = $notification->toMail($user);
+            foreach ($mail->introLines as $line) {
+                if (preg_match('/^\d{6}$/', trim($line))) {
+                    $otp = trim($line);
+                    break 2;
+                }
+            }
+        }
+        $this->assertNotNull($otp, 'OTP should be found in notification');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $otp);
+
         $wrongOtp = $otp === '000000' ? '000001' : '000000';
 
         $this->post(route('verify-otp.submit'), ['otp' => $wrongOtp])
@@ -50,8 +63,25 @@ class OtpVerificationTest extends TestCase
         $this->post(route('password.email'), ['email' => $user->email])
             ->assertRedirect(route('verify-otp'));
 
-        $otp = session('otp_debug');
-        $this->travel(11)->minutes();
+        Notification::assertSentTo($user, PasswordResetOtp::class);
+
+        // Get the sent OTP notification
+        $sent = Notification::sent($user, PasswordResetOtp::class);
+        $this->assertNotEmpty($sent);
+
+        $otp = null;
+        foreach ($sent as $notification) {
+            $mail = $notification->toMail($user);
+            foreach ($mail->introLines as $line) {
+                if (preg_match('/^\d{6}$/', trim($line))) {
+                    $otp = trim($line);
+                    break 2;
+                }
+            }
+        }
+        $this->assertNotNull($otp, 'OTP should be found in notification');
+
+        $this->travel(6)->minutes(); // OTP expires in 5 minutes
 
         $this->post(route('verify-otp.submit'), ['otp' => $otp])
             ->assertSessionHasErrors('otp');

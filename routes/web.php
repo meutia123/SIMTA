@@ -38,10 +38,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/forgot-password', [AuthController::class, 'sendPasswordResetLink'])->name('password.email');
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
-    Route::get('/verify-otp', [AuthController::class, 'showVerifyOtp'])->name('verify-otp');
-    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->name('verify-otp.submit');
-    Route::get('/new-password', [AuthController::class, 'showOtpNewPassword'])->name('new-password');
-    Route::post('/new-password', [AuthController::class, 'resetPasswordFromOtp'])->name('new-password.update');
+    Route::get('/verify-otp', [AuthController::class, 'showVerifyOtp'])->name('verify-otp')->middleware('throttle:6,1');
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->name('verify-otp.submit')->middleware('throttle:6,1');
+    Route::get('/new-password', [AuthController::class, 'showOtpNewPassword'])->name('new-password')->middleware('throttle:6,1');
+    Route::post('/new-password', [AuthController::class, 'resetPasswordFromOtp'])->name('new-password.update')->middleware('throttle:6,1');
     Route::view('/logout/success', 'auth.logout-success')->name('logout.success');
 });
 
@@ -135,6 +135,7 @@ Route::middleware(['auth', 'account.active', 'role:prodi'])->group(function () {
 Route::middleware(['auth', 'account.active', 'role:tu'])->group(function () {
     Route::get('/tu/dashboard', [TuSuratKeputusanController::class, 'dashboard'])->name('tu.dashboard');
     Route::get('/tu/akun-pendaftar', [TuAccountApprovalController::class, 'index'])->name('tu.akun-pendaftar');
+    Route::get('/tu/akun-pendaftar/{user}/ktm', [TuAccountApprovalController::class, 'downloadKtm'])->name('tu.akun-pendaftar.ktm');
     Route::patch('/tu/akun-pendaftar/{user}/setujui', [TuAccountApprovalController::class, 'approve'])->name('tu.akun-pendaftar.approve');
     Route::patch('/tu/akun-pendaftar/{user}/tolak', [TuAccountApprovalController::class, 'reject'])->name('tu.akun-pendaftar.reject');
     Route::get('/tu/dokumen', [TuDocumentController::class, 'index'])->name('tu.dokumen');

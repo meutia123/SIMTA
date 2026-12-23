@@ -17,11 +17,16 @@
 
         @if($user->account_status === 'pending')
             <p class="mt-5 rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-900">
-                Email Anda telah diverifikasi. Akun sedang menunggu pemeriksaan dan persetujuan Tata Usaha.
+                @if($user->hasVerifiedEmail())
+                    Email terverifikasi. TU sedang memvalidasi KTM dan persetujuan akun Anda.
+                @else
+                    Verifikasi email Anda. Setelah itu TU akan memvalidasi KTM dan menyetujui akun.
+                @endif
+                Anda dapat menggunakan SIMTA setelah akun disetujui TU.
             </p>
         @elseif($user->account_status === 'rejected')
             <p class="mt-5 rounded-lg bg-red-100 px-4 py-3 text-sm text-red-800">
-                Pendaftaran akun belum disetujui TU.
+                Pendaftaran akun belum disetujui TU. Anda belum dapat menggunakan fitur SIMTA.
                 @if($user->account_rejection_reason)
                     <span class="mt-2 block">Alasan: {{ $user->account_rejection_reason }}</span>
                 @endif

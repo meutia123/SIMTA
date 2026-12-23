@@ -36,11 +36,12 @@
         </div>
 
         <div class="mt-5 overflow-x-auto">
-            <table class="w-full min-w-[850px] text-left text-sm">
+            <table class="w-full min-w-[1000px] text-left text-sm">
                 <thead class="bg-gray-50 text-xs text-gray-600">
                     <tr>
                         <th class="p-3">Pendaftar</th>
                         <th class="p-3">Email</th>
+                        <th class="p-3">Kartu Tanda Mahasiswa</th>
                         <th class="p-3">Verifikasi Email</th>
                         <th class="p-3">Terdaftar</th>
                         <th class="p-3">Keputusan</th>
@@ -55,6 +56,16 @@
                             </td>
                             <td class="p-3">{{ $account->email }}</td>
                             <td class="p-3">
+                                @if($account->ktm_path)
+                                    <a href="{{ route('tu.akun-pendaftar.ktm', $account) }}"
+                                       class="font-semibold text-[#841719] underline" target="_blank" rel="noopener">
+                                        Unduh KTM
+                                    </a>
+                                @else
+                                    <span class="text-amber-700">Belum diunggah</span>
+                                @endif
+                            </td>
+                            <td class="p-3">
                                 @if($account->hasVerifiedEmail())
                                     <span class="rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-700">Terverifikasi</span>
                                 @else
@@ -68,7 +79,7 @@
                                         <form method="POST" action="{{ route('tu.akun-pendaftar.approve', $account) }}">
                                             @csrf
                                             @method('PATCH')
-                                            <button @disabled(! $account->hasVerifiedEmail())
+                                            <button @disabled(! $account->hasVerifiedEmail() || ! $account->ktm_path)
                                                     class="rounded-lg bg-green-700 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
                                                 Setujui
                                             </button>
@@ -82,7 +93,15 @@
                                         </form>
                                     </div>
                                     @if(! $account->hasVerifiedEmail())
-                                        <p class="mt-2 text-xs text-gray-500">Persetujuan tersedia setelah email diverifikasi.</p>
+                                        <p class="mt-2 text-xs text-gray-500">
+                                            @if(! $account->hasVerifiedEmail())
+                                                Persetujuan tersedia setelah email diverifikasi.
+                                            @elseif(! $account->ktm_path)
+                                                KTM belum tersedia untuk divalidasi.
+                                            @else
+                                                Validasi KTM sebelum menyetujui pendaftaran.
+                                            @endif
+                                        </p>
                                     @endif
                                 @else
                                     <span class="text-xs font-semibold text-red-700">Ditolak</span>
@@ -93,7 +112,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="p-8 text-center text-gray-500">Tidak ada pendaftaran pada filter ini.</td></tr>
+                        <tr><td colspan="6" class="p-8 text-center text-gray-500">Tidak ada pendaftaran pada filter ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>

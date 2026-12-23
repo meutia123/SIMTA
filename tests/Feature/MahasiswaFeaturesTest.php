@@ -1026,8 +1026,24 @@ class MahasiswaFeaturesTest extends TestCase
         $response = $this->post(route('password.email'), ['email' => $student->email]);
         $response->assertRedirect(route('verify-otp'));
 
-        $otp = session('otp_debug');
-        $this->assertMatchesRegularExpression('/^\d{6}$/', (string) $otp);
+        Notification::assertSentTo($student, \App\Notifications\PasswordResetOtp::class);
+
+        // Get the sent OTP notification
+        $sent = Notification::sent($student, \App\Notifications\PasswordResetOtp::class);
+        $this->assertNotEmpty($sent);
+
+        $otp = null;
+        foreach ($sent as $notification) {
+            $mail = $notification->toMail($student);
+            foreach ($mail->introLines as $line) {
+                if (preg_match('/^\d{6}$/', trim($line))) {
+                    $otp = trim($line);
+                    break 2;
+                }
+            }
+        }
+        $this->assertNotNull($otp, 'OTP should be found in notification');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $otp);
 
         $this->post(route('verify-otp.submit'), ['otp' => $otp])
             ->assertRedirect(route('new-password'));

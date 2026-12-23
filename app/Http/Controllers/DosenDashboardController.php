@@ -266,10 +266,13 @@ class DosenDashboardController extends Controller
         $dosen = Auth::user();
         $period = $this->keterlibatanPeriod($request);
         $data = $this->keterlibatanData($dosen, $period);
+        $allRows = $this->keterlibatanData($dosen, ['type' => 'semua', 'start' => null, 'end' => null]);
+        $periods = $this->reportPeriods($allRows['rows']);
 
         return view('dosen.keterlibatan', [
             ...$data,
             'period' => $period,
+            'periods' => $periods,
         ]);
     }
 
@@ -361,6 +364,26 @@ class DosenDashboardController extends Controller
         }
 
         return compact('type', 'value', 'start', 'end', 'label');
+    }
+
+    private function reportPeriods(\Illuminate\Support\Collection $rows): \Illuminate\Support\Collection
+    {
+        $monthNames = [
+            1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+        ];
+
+        return $rows->mapWithKeys(function (array $row) use ($monthNames) {
+            $date = $row['tanggal'];
+            if (!$date) {
+                return [];
+            }
+            $period = $date->format('Y-m');
+
+            return [
+                $period => 'Bulan ' . $monthNames[(int) $date->format('n')] . ' ' . $date->format('Y'),
+            ];
+        })->sortKeysDesc();
     }
 
     private function keterlibatanData(User $dosen, array $period): array
