@@ -39,16 +39,16 @@ jobs:
 
       - name: Check FTP Secrets
         run: |
-          echo "FTP_HOST: ${{ secrets.FTP_HOST }}"
+          echo "FTP_SERVER: ${{ secrets.FTP_SERVER }}"
           echo "FTP_USERNAME: ${{ secrets.FTP_USERNAME }}"
-          if [ -z "${{ secrets.FTP_HOST }}" ]; then echo "ERROR: FTP_HOST not set"; exit 1; fi
+          if [ -z "${{ secrets.FTP_SERVER }}" ]; then echo "ERROR: FTP_SERVER not set"; exit 1; fi
           if [ -z "${{ secrets.FTP_USERNAME }}" ]; then echo "ERROR: FTP_USERNAME not set"; exit 1; fi
           if [ -z "${{ secrets.FTP_PASSWORD }}" ]; then echo "ERROR: FTP_PASSWORD not set"; exit 1; fi
 
       - name: Deploy via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_HOST }}
+          server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./
