@@ -37,6 +37,14 @@ jobs:
           # Remove files not needed in production
           rm -rf .github tests .env.example phpunit.xml README.md
 
+      - name: Check FTP Secrets
+        run: |
+          echo "FTP_HOST: ${{ secrets.FTP_HOST }}"
+          echo "FTP_USERNAME: ${{ secrets.FTP_USERNAME }}"
+          if [ -z "${{ secrets.FTP_HOST }}" ]; then echo "ERROR: FTP_HOST not set"; exit 1; fi
+          if [ -z "${{ secrets.FTP_USERNAME }}" ]; then echo "ERROR: FTP_USERNAME not set"; exit 1; fi
+          if [ -z "${{ secrets.FTP_PASSWORD }}" ]; then echo "ERROR: FTP_PASSWORD not set"; exit 1; fi
+
       - name: Deploy via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
