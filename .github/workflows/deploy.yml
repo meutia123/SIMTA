@@ -51,10 +51,11 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+          port: 21
+          protocol: ftp
           local-dir: ./
           server-dir: ./
-          passive: true
-          timeout: 120
+          timeout: 180
           exclude: |
             .git*
             .github/
@@ -69,4 +70,4 @@ jobs:
             storage/framework/sessions/*
             storage/framework/views/*
             public/build/
-            public/storage
+            public.storage
