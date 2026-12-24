@@ -57,17 +57,18 @@ jobs:
           server-dir: ./
           timeout: 30000
           exclude: |
-            .git*
-            .github/
-            tests/
+            **/.git*
+            **/.git*/
+            **/.github/**
+            **/tests/**
             .env.example
             phpunit.xml
             README.md
-            node_modules/
-            vendor/
+            **/node_modules/**
+            **/vendor/**
             storage/logs/*
             storage/framework/cache/*
             storage/framework/sessions/*
             storage/framework/views/*
-            public/build/
+            **/public/build/**
             public.storage
