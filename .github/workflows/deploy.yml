@@ -46,7 +46,7 @@ jobs:
           if [ -z "${{ secrets.FTP_PASSWORD }}" ]; then echo "ERROR: FTP_PASSWORD not set"; exit 1; fi
 
       - name: Deploy via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
@@ -55,7 +55,7 @@ jobs:
           protocol: ftp
           local-dir: ./
           server-dir: ./
-          timeout: 180
+          timeout: 30000
           exclude: |
             .git*
             .github/
